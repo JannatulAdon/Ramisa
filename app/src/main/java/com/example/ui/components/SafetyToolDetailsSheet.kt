@@ -89,8 +89,8 @@ fun SafetyToolDetailsSheet(
 
 private val toolDetails = mapOf(
   Screen.SafeJourney to (
-    "Enter the starting point, destination and expected travel time. The journey and check-in run on this device while its screen is open." to
-      "শুরুর স্থান, গন্তব্য ও যাত্রার সময় লিখুন। এই স্ক্রিন খোলা থাকলে এই ডিভাইসে যাত্রা ও চেক-ইন চলে।"
+    "Enter your route, optional vehicle/rickshaw plate and expected time. Share details via Android share sheet and check in on arrival." to
+      "রুট, গাড়ি বা রিকশার নম্বর ও সময় লিখুন। অ্যান্ড্রয়েড শেয়ার থেকে তথ্য পাঠান ও পৌঁছে চেক-ইন করুন।"
   ),
   Screen.FakeCall to (
     "Choose a caller and a delay. This simulates an incoming call on your phone and may ring or vibrate." to
@@ -99,10 +99,6 @@ private val toolDetails = mapOf(
   Screen.SafetyTimer to (
     "Set a deadline and keep the timer screen open. A missed check-in attempts to send SMS to eligible contacts when SMS access and cellular service are available." to
       "সময় ঠিক করে টাইমার স্ক্রিন খোলা রাখুন। চেক-ইন মিস হলে, অনুমতি ও মোবাইল সেবা থাকলে যোগ্য পরিচিতিদের SMS পাঠানোর চেষ্টা হবে।"
-  ),
-  Screen.RideSafety to (
-    "Enter the vehicle and trip details you want to share. Choose where to send them using the Android share menu." to
-      "গাড়ি ও যাত্রার যে তথ্য জানাতে চান তা লিখুন। অ্যান্ড্রয়েডের শেয়ার মেনুতে প্রাপক বেছে নিন।"
   ),
   Screen.EmergencyContacts to (
     "Check each number and choose SMS and call options. A saved contact is eligible for SOS SMS only if SMS is enabled and the number is usable." to

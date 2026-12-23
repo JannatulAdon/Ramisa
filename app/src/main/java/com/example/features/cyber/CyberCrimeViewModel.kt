@@ -1,6 +1,7 @@
 package com.example.features.cyber
 
 import androidx.lifecycle.ViewModel
+import com.example.core.ai.RamisaSafetyEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,7 +11,7 @@ data class CyberResource(
   val id: String,
   val organization: String,
   val organizationBengali: String,
-  val category: String, // "Cyber Harassment", "Blackmail & Doxing", "Fake Account / Impersonation"
+  val category: String,
   val hotline: String,
   val email: String,
   val operatingHours: String,
@@ -19,9 +20,11 @@ data class CyberResource(
 
 data class CyberCrimeUiState(
   val resources: List<CyberResource> = emptyList(),
-  val reportedIssueType: String = "Social Media Harassment",
+  val suspiciousInput: String = "",
   val incidentNotes: String = "",
-  val isEvidenceChecklistCompleted: Boolean = false,
+  val selectedSignals: Set<RamisaSafetyEngine.CyberSignalFlag> = emptySet(),
+  val assessment: RamisaSafetyEngine.CyberThreatAssessment? = null,
+  val checkedChecklistIndices: Set<Int> = emptySet(),
   val feedbackMessage: String? = null
 )
 
@@ -48,36 +51,34 @@ class CyberCrimeViewModel : ViewModel() {
             operatingHours = "24/7 National Operations",
             guideSteps = listOf(
               "1. Take unedited full screenshots including URL, timestamps, and sender profile ID.",
-              "2. Do NOT delete threatening chats or block the profile immediately before preserving URLs.",
-              "3. Send digital evidence to cybersupport.women@police.gov.bd or message their official Facebook page.",
-              "4. Call hotline 01320000888 for immediate case officer assignment."
+              "2. Do NOT delete threatening chats or block the profile before preserving URLs.",
+              "3. Send digital evidence to cybersupport.women@police.gov.bd or call 01320000888."
             )
           ),
           CyberResource(
             id = "res_cid_cyber",
             organization = "CID Cyber Police Centre (CPC)",
             organizationBengali = "সিআইডি সাইবার পুলিশ সেন্টার",
-            category = "Major Cyber Crimes & Blackmail",
+            category = "Blackmail, Impersonation & Doxing",
             hotline = "01769691522",
             email = "cpc.cid@police.gov.bd",
             operatingHours = "24/7 Emergency Line",
             guideSteps = listOf(
-              "1. Preserves cryptographic hashes of blackmailed media or fake profiles.",
-              "2. Coordinates with BTRC and META/Google for rapid takedown of leaked private content.",
-              "3. Physical office: Cyber Building, CID HQ, Malibagh, Dhaka."
+              "1. Preserves evidence for blackmailed media, fake profiles, and doxing threats.",
+              "2. Coordinates with BTRC and platforms for takedown of unauthorized content."
             )
           ),
           CyberResource(
             id = "res_btrc_takedown",
             organization = "BTRC Cyber Takedown Cell",
             organizationBengali = "বিটিআরসি সাইবার সেল (১০০)",
-            category = "Rapid Objectionable Content Blocking",
+            category = "Phishing Links & Content Blocking",
             hotline = "100",
             email = "btrc@btrc.gov.bd",
-            operatingHours = "9:00 AM - 5:00 PM (Direct Emergency Escalation)",
+            operatingHours = "Direct Telecom Regulatory Reporting",
             guideSteps = listOf(
-              "1. Direct telecom regulatory authority for blocking unlawful URLs in Bangladesh.",
-              "2. Dial 100 to report objectionable viral links or illegal harassment groups."
+              "1. Report fraudulent phishing domains or unlawful links for blocking in Bangladesh.",
+              "2. Dial 100 to report active scam/harassment URLs."
             )
           )
         )
@@ -85,19 +86,44 @@ class CyberCrimeViewModel : ViewModel() {
     }
   }
 
-  fun updateReportedIssue(issue: String) {
-    _uiState.update { it.copy(reportedIssueType = issue) }
+  fun updateSuspiciousInput(input: String) {
+    _uiState.update { it.copy(suspiciousInput = input) }
   }
 
   fun updateIncidentNotes(notes: String) {
     _uiState.update { it.copy(incidentNotes = notes) }
   }
 
-  fun submitCyberComplaintDraft() {
+  fun toggleSignal(flag: RamisaSafetyEngine.CyberSignalFlag) {
+    _uiState.update { state ->
+      val next = if (flag in state.selectedSignals) state.selectedSignals - flag
+        else state.selectedSignals + flag
+      state.copy(selectedSignals = next)
+    }
+  }
+
+  fun analyzeThreat() {
+    val state = _uiState.value
+    val assessment = RamisaSafetyEngine.analyzeCyberThreat(
+      RamisaSafetyEngine.CyberThreatInput(
+        suspiciousTextOrUrl = state.suspiciousInput,
+        incidentNotes = state.incidentNotes,
+        selectedSignals = state.selectedSignals
+      )
+    )
     _uiState.update {
       it.copy(
-        feedbackMessage = "Cyber incident complaint packet prepared with timestamps! Ready to forward to PCSW."
+        assessment = assessment,
+        feedbackMessage = "Unified CyberGuard analysis complete. Follow the action plan and preserve evidence before blocking."
       )
+    }
+  }
+
+  fun toggleChecklistItem(index: Int) {
+    _uiState.update { state ->
+      val next = if (index in state.checkedChecklistIndices) state.checkedChecklistIndices - index
+        else state.checkedChecklistIndices + index
+      state.copy(checkedChecklistIndices = next)
     }
   }
 

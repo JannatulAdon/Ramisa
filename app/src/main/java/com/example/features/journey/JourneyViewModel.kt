@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.location.EmergencyLocationManager
 import com.example.core.sms.EmergencySmsDispatcher
 import com.example.data.repository.JourneyRepositoryImpl
 import com.example.domain.model.Journey
@@ -21,8 +22,10 @@ import kotlinx.coroutines.launch
 data class JourneyUiState(
   val startLocation: String = "",
   val destination: String = "",
-  val expectedDurationMinutes: Int = 45,
+  val expectedDurationMinutes: Int = 30,
   val travelMode: TravelMode = TravelMode.RICKSHAW,
+  val vehiclePlateNumber: String = "",
+  val driverInfo: String = "",
   val notes: String = "",
   val activeJourney: Journey? = null,
   val isJourneyActive: Boolean = false,
@@ -38,7 +41,7 @@ class JourneyViewModel(
   application: Application
 ) : AndroidViewModel(application) {
 
-  private val journeyRepository: JourneyRepository = JourneyRepositoryImpl()
+  private val journeyRepository: JourneyRepository = JourneyRepositoryImpl.shared
 
   private val _uiState = MutableStateFlow(JourneyUiState())
   val uiState: StateFlow<JourneyUiState> = _uiState.asStateFlow()
@@ -60,7 +63,7 @@ class JourneyViewModel(
     }
 
     viewModelScope.launch {
-      com.example.core.location.EmergencyLocationManager.latestLocation.collect { loc ->
+      EmergencyLocationManager.latestLocation.collect { loc ->
         if (loc?.isAvailable == true) {
           if (_uiState.value.isJourneyActive) journeyRepository.updateLocation(loc)
           else _uiState.update { state -> if (state.startLocation.isBlank()) state.copy(startLocation = loc.description()) else state }
@@ -71,7 +74,7 @@ class JourneyViewModel(
 
   fun useCurrentGpsLocation() {
     viewModelScope.launch {
-      val loc = com.example.core.location.EmergencyLocationManager.getAccurateEmergencyCoordinates(getApplication())
+      val loc = EmergencyLocationManager.getAccurateEmergencyCoordinates(getApplication())
       _uiState.update {
         if (loc.isAvailable) it.copy(startLocation = loc.description(), statusMessage = null)
         else it.copy(statusMessage = "Location unavailable. Enter your starting point or enable device location.")
@@ -81,23 +84,28 @@ class JourneyViewModel(
 
   fun onStartLocationChanged(loc: String) = _uiState.update { it.copy(startLocation = loc) }
   fun onDestinationChanged(dest: String) = _uiState.update { it.copy(destination = dest) }
-  fun onDurationChanged(minutes: Int) = _uiState.update { it.copy(expectedDurationMinutes = minutes) }
+  fun onDurationChanged(minutes: Int) = _uiState.update { it.copy(expectedDurationMinutes = minutes.coerceIn(5, 180)) }
   fun onTravelModeSelected(mode: TravelMode) = _uiState.update { it.copy(travelMode = mode) }
+  fun onVehiclePlateChanged(plate: String) = _uiState.update { it.copy(vehiclePlateNumber = plate) }
+  fun onDriverInfoChanged(driver: String) = _uiState.update { it.copy(driverInfo = driver) }
   fun onNotesChanged(notes: String) = _uiState.update { it.copy(notes = notes) }
 
   fun startJourney() {
     if (_uiState.value.isJourneyActive) return
-    if (_uiState.value.startLocation.isBlank() || _uiState.value.destination.isBlank()) {
+    val state = _uiState.value
+    if (state.startLocation.isBlank() || state.destination.isBlank()) {
       _uiState.update { it.copy(statusMessage = "Enter a starting point and destination.") }
       return
     }
     viewModelScope.launch {
       val res = journeyRepository.startJourney(
-        startLocation = _uiState.value.startLocation,
-        destination = _uiState.value.destination,
-        expectedArrivalMinutes = _uiState.value.expectedDurationMinutes,
-        travelMode = _uiState.value.travelMode,
-        notes = _uiState.value.notes
+        startLocation = state.startLocation,
+        destination = state.destination,
+        expectedArrivalMinutes = state.expectedDurationMinutes,
+        travelMode = state.travelMode,
+        notes = state.notes,
+        vehiclePlateNumber = state.vehiclePlateNumber,
+        driverInfo = state.driverInfo
       )
       if (res.isSuccess) {
         _uiState.update {
@@ -106,7 +114,7 @@ class JourneyViewModel(
             elapsedSeconds = 0,
             isSafetyPromptVisible = false,
             isDeviationAlertTriggered = false,
-            statusMessage = "Journey started on this device. You’ll get a safety check at the expected arrival time."
+            statusMessage = "Journey monitoring started on this device. You can share ride details anytime and will be prompted to check in at ETA."
           )
         }
         startTrackingTimer()
@@ -133,6 +141,28 @@ class JourneyViewModel(
     }
   }
 
+  fun buildShareTripText(): String = buildString {
+    val active = _uiState.value.activeJourney
+    val mode = active?.travelMode ?: _uiState.value.travelMode
+    val start = active?.startLocation ?: _uiState.value.startLocation
+    val dest = active?.destination ?: _uiState.value.destination
+    val plate = (active?.vehiclePlateNumber ?: _uiState.value.vehiclePlateNumber).trim()
+    val driver = (active?.driverInfo ?: _uiState.value.driverInfo).trim()
+    val eta = active?.expectedArrivalMinutes ?: _uiState.value.expectedDurationMinutes
+
+    appendLine("RAMISA Journey & Ride Check-in (${mode.labelEn})")
+    if (start.isNotBlank()) appendLine("From: $start")
+    if (dest.isNotBlank()) appendLine("To: $dest")
+    if (plate.isNotBlank()) appendLine("Vehicle / Plate: $plate")
+    if (driver.isNotBlank()) appendLine("Driver / Notes: $driver")
+    appendLine("Expected duration: $eta minutes")
+    val loc = active?.lastLocation?.takeIf { it.isAvailable }
+      ?: EmergencyLocationManager.latestLocation.value?.takeIf { it.isAvailable }
+    if (loc != null) {
+      appendLine("Last recorded location: https://www.google.com/maps?q=${loc.latitude},${loc.longitude}")
+    }
+  }.trimEnd()
+
   fun completeJourney() {
     val journeyId = _uiState.value.activeJourney?.id ?: return
     val destination = _uiState.value.destination
@@ -140,17 +170,16 @@ class JourneyViewModel(
       if (journeyRepository.completeJourney(journeyId).getOrNull() != true) return@launch
       timerJob?.cancel()
       promptCountdownJob?.cancel()
-      
-      // Auto dispatch "Reached Safely" SMS to guardians
+
       val smsSent = EmergencySmsDispatcher.dispatchSafeArrivalSms(
         context = getApplication(),
         destination = destination
       )
 
       val confirmationMsg = if (smsSent) {
-        "Arrival SMS was accepted for sending. Check RAMISA for delivery status."
+        "Arrival SMS accepted for sending. Check RAMISA for delivery status."
       } else {
-        "You have marked yourself safe. Journey completed."
+        "You marked yourself safe. Journey completed."
       }
 
       _uiState.update {
@@ -173,7 +202,7 @@ class JourneyViewModel(
         it.copy(
           isJourneyActive = false,
           isSafetyPromptVisible = false,
-          statusMessage = "Journey cancelled."
+          statusMessage = "Journey ended."
         )
       }
     }
@@ -188,12 +217,11 @@ class JourneyViewModel(
           _uiState.update { it.copy(promptCountdownSeconds = i) }
           delay(1000)
         }
-        // If countdown expires without response, trigger alert flag
         _uiState.update {
           it.copy(
             isDeviationAlertTriggered = true,
             isSafetyPromptVisible = false,
-            statusMessage = "Safety check timed out. Open SOS if you need to alert your contacts."
+            statusMessage = "Check-in timed out. Open SOS if you need to alert your contacts."
           )
         }
       }
@@ -210,7 +238,7 @@ class JourneyViewModel(
         _uiState.update {
           it.copy(
             isSafetyPromptVisible = false,
-            statusMessage = "Thank you! Safety status confirmed."
+            statusMessage = "Safety check confirmed."
           )
         }
       } else {

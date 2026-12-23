@@ -58,8 +58,6 @@ import com.example.features.stealth.StealthModeScreen
 import com.example.features.stealth.StealthModeViewModel
 import com.example.features.siren.SirenStrobeScreen
 import com.example.features.siren.SirenStrobeViewModel
-import com.example.features.ridesafety.RideSafetyScreen
-import com.example.features.ridesafety.RideSafetyViewModel
 import com.example.features.defense.SelfDefenseScreen
 import com.example.features.defense.SelfDefenseViewModel
 import com.example.features.cyber.CyberCrimeSupportScreen
@@ -390,17 +388,6 @@ fun RamisaNavGraph(
         SirenStrobeScreen(
           viewModel = androidx.lifecycle.viewmodel.compose.viewModel<SirenStrobeViewModel>(),
           onNavigateBack = { navController.popBackStack() }
-        )
-      }
-
-      // 21. Rickshaw & Ride Safety
-      composable(Screen.RideSafety.route) {
-        RideSafetyScreen(
-          viewModel = androidx.lifecycle.viewmodel.compose.viewModel<RideSafetyViewModel>(),
-          onNavigateBack = { navController.popBackStack() },
-          onTriggerSos = {
-            navController.navigate(Screen.Emergency.route)
-          }
         )
       }
 

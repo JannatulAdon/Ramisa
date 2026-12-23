@@ -15,7 +15,9 @@ interface JourneyRepository {
     destination: String,
     expectedArrivalMinutes: Int,
     travelMode: TravelMode,
-    notes: String = ""
+    notes: String = "",
+    vehiclePlateNumber: String = "",
+    driverInfo: String = ""
   ): Result<Journey>
 
   suspend fun updateLocation(location: GeoLocation): Result<Boolean>

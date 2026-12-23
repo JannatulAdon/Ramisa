@@ -23,7 +23,6 @@ sealed class Screen(val route: String) {
   data object MeshNetwork : Screen("mesh_network")
   data object StealthMode : Screen("stealth_mode")
   data object SirenStrobe : Screen("siren_strobe")
-  data object RideSafety : Screen("ride_safety")
   data object SelfDefense : Screen("self_defense")
   data object CyberCrimeSupport : Screen("cyber_crime_support")
   data object WellnessCounseling : Screen("wellness_counseling")

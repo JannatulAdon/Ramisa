@@ -12,6 +12,10 @@ import kotlinx.coroutines.flow.update
 
 class JourneyRepositoryImpl : JourneyRepository {
 
+  companion object {
+    val shared: JourneyRepositoryImpl by lazy { JourneyRepositoryImpl() }
+  }
+
   private val _activeJourney = MutableStateFlow<Journey?>(null)
   override val activeJourney: StateFlow<Journey?> = _activeJourney.asStateFlow()
 
@@ -26,7 +30,9 @@ class JourneyRepositoryImpl : JourneyRepository {
     destination: String,
     expectedArrivalMinutes: Int,
     travelMode: TravelMode,
-    notes: String
+    notes: String,
+    vehiclePlateNumber: String,
+    driverInfo: String
   ): Result<Journey> {
     val journey = Journey(
       id = "jrn_${System.currentTimeMillis() % 100000}",
@@ -35,6 +41,8 @@ class JourneyRepositoryImpl : JourneyRepository {
       expectedArrivalMinutes = expectedArrivalMinutes,
       travelMode = travelMode,
       notes = notes.trim(),
+      vehiclePlateNumber = vehiclePlateNumber.trim(),
+      driverInfo = driverInfo.trim(),
       status = JourneyStatus.IN_PROGRESS,
       startTimeMillis = System.currentTimeMillis()
     )

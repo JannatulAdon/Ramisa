@@ -100,18 +100,15 @@ private data class SafetyTool(
 
 private val toolsByGroup = mapOf(
   ToolGroup.EVERYDAY to listOf(
-    SafetyTool(Screen.SafeJourney, ToolText("Safe journey", "নিরাপদ যাত্রা"),
-      ToolText("Track a trip and check in on arrival", "যাত্রা ট্র্যাক করুন ও পৌঁছে জানান"),
+    SafetyTool(Screen.SafeJourney, ToolText("Journey & ride monitor", "নিরাপদ যাত্রা ও রাইড"),
+      ToolText("Log vehicle details, share coordinates and check in on arrival", "গাড়ির তথ্য, অবস্থান শেয়ার ও পৌঁছে চেক-ইন"),
       Icons.Default.DirectionsWalk, "tool_safe_journey"),
     SafetyTool(Screen.FakeCall, ToolText("Fake call", "ফেক কল"),
       ToolText("Schedule a simulated incoming call", "নকল ইনকামিং কলের সময় ঠিক করুন"),
       Icons.Default.PhoneCallback, "tool_fake_call"),
     SafetyTool(Screen.SafetyTimer, ToolText("Safety timer", "নিরাপত্তা টাইমার"),
       ToolText("Set a check-in deadline", "চেক-ইনের সময়সীমা ঠিক করুন"),
-      Icons.Default.Timer, "tool_safety_timer"),
-    SafetyTool(Screen.RideSafety, ToolText("Ride safety", "যাত্রার নিরাপত্তা"),
-      ToolText("Record rickshaw, vehicle and trip details", "রিকশা, গাড়ি ও যাত্রার তথ্য রাখুন"),
-      Icons.Default.DirectionsWalk, "tool_ride_safety")
+      Icons.Default.Timer, "tool_safety_timer")
   ),
   ToolGroup.PROTECTION to listOf(
     SafetyTool(Screen.EmergencyContacts, ToolText("Emergency contacts", "জরুরি পরিচিতি"),
