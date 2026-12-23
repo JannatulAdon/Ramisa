@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -108,6 +109,38 @@ fun ThreatGuardScreen(
       },
       dismissButton = {
         TextButton(onClick = viewModel::cancelConfirmation, modifier = Modifier.testTag("cancel_acoustic_sos")) { Text("I'm safe / Cancel") }
+      }
+    )
+  }
+
+  if (uiState.showDistressConfirmation) {
+    val result = uiState.distressResult
+    val phrases = result?.matchedPhrases?.joinToString(", ") { it.text }.orEmpty()
+    AlertDialog(
+      onDismissRequest = viewModel::cancelDistressConfirmation,
+      modifier = Modifier.testTag("dialog_distress_confirmation"),
+      title = { Text("Distress phrase detected — do you need help?") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("Matched phrase(s): $phrases")
+          Text(
+            "This is a text pattern match (Bangla/Banglish/English), not proof of danger. " +
+              "Nothing has been sent. Open the SOS review only if you want help now.",
+            style = MaterialTheme.typography.bodySmall
+          )
+        }
+      },
+      confirmButton = {
+        TextButton(
+          onClick = viewModel::confirmDistressSos,
+          modifier = Modifier.testTag("confirm_distress_sos")
+        ) { Text("Open SOS review") }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = viewModel::cancelDistressConfirmation,
+          modifier = Modifier.testTag("cancel_distress_sos")
+        ) { Text("I'm safe / Cancel") }
       }
     )
   }
@@ -232,6 +265,61 @@ fun ThreatGuardScreen(
               style = MaterialTheme.typography.bodySmall)
           }
           Switch(uiState.isAutoSosEnabled, viewModel::toggleAutoSos, modifier = Modifier.testTag("switch_acoustic_sos_prompt"))
+        }
+      }
+
+      // Feature 12: Bangla/Banglish distress phrase detection alongside YAMNet.
+      Card(modifier = Modifier.fillMaxWidth().testTag("card_bangla_distress")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text("Bangla / Banglish distress phrase detection", fontWeight = FontWeight.Bold)
+          Text(
+            "YAMNet recognises sound categories only. Enter or sample a short transcript to detect selected Bangla/Banglish/English distress phrases. " +
+              "A match shows a discreet confirmation prompt and never sends SOS automatically.",
+            style = MaterialTheme.typography.bodySmall
+          )
+          OutlinedTextField(
+            value = uiState.distressInput,
+            onValueChange = viewModel::updateDistressInput,
+            label = { Text("Transcript or spoken phrase") },
+            placeholder = { Text("e.g. বাঁচাও / bachao / help me") },
+            modifier = Modifier.fillMaxWidth().testTag("input_distress_phrase")
+          )
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+              onClick = { viewModel.loadDistressSample("বাঁচাও, আমাকে ছাড়ো!") },
+              modifier = Modifier.weight(1f).testTag("btn_distress_sample_bn")
+            ) { Text("বাংলা নমুনা", style = MaterialTheme.typography.labelSmall) }
+            OutlinedButton(
+              onClick = { viewModel.loadDistressSample("bachao amake chharo, help me") },
+              modifier = Modifier.weight(1f).testTag("btn_distress_sample_banglish")
+            ) { Text("Banglish sample", style = MaterialTheme.typography.labelSmall) }
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+              onClick = viewModel::analyzeDistressText,
+              modifier = Modifier.weight(1f).testTag("btn_analyze_distress")
+            ) { Text("Detect distress phrases") }
+            OutlinedButton(
+              onClick = { viewModel.loadDistressSample("please help me") },
+              modifier = Modifier.weight(1f).testTag("btn_distress_sample_en")
+            ) { Text("English sample") }
+          }
+          uiState.distressResult?.let { result ->
+            Text(
+              if (result.isDistressDetected) {
+                "Matched ${result.matchedPhrases.size} phrase(s): ${result.matchedPhrases.joinToString(", ") { it.text }}"
+              } else {
+                "No selected distress phrase matched."
+              },
+              fontWeight = FontWeight.SemiBold,
+              style = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.testTag("text_distress_result")
+            )
+            Text(result.explanation, style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Auto-trigger SOS: ${result.canAutoTriggerSos} · Confirmation required: ${result.requiresConfirmation}",
+              style = MaterialTheme.typography.labelSmall)
+          }
         }
       }
 

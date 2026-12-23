@@ -339,6 +339,37 @@ internal fun HazardMapContent(
     }
   }
 
+  state.duplicateMatch?.let { duplicate ->
+    AlertDialog(
+      onDismissRequest = viewModel::dismissDuplicateWarning,
+      modifier = Modifier.testTag("dialog_duplicate_hazard_warning"),
+      title = { Text("Similar nearby report found") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("A similar active hazard report already exists nearby. Confirming it adds corroboration instead of creating a duplicate.")
+          Text(duplicate.existingReport.title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+          Text("${duplicate.existingReport.category.labelEn} · ${duplicate.existingReport.verificationStatus.labelEn} · confirmations: ${duplicate.existingReport.confirmationsCount}")
+          Text(duplicate.reason, style = MaterialTheme.typography.bodySmall)
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = { viewModel.confirmDuplicateExisting(duplicate.existingReport.id) },
+          modifier = Modifier.testTag("btn_confirm_existing_hazard")
+        ) { Text("Confirm existing (+1)") }
+      },
+      dismissButton = {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+          TextButton(
+            onClick = viewModel::submitDuplicateAnyway,
+            modifier = Modifier.testTag("btn_submit_duplicate_anyway")
+          ) { Text("Submit anyway") }
+          TextButton(onClick = viewModel::dismissDuplicateWarning) { Text("Cancel") }
+        }
+      }
+    )
+  }
+
   state.reportPoint?.let { coordinates ->
     var title by rememberSaveable(coordinates) { mutableStateOf("") }
     var area by rememberSaveable(coordinates) { mutableStateOf("") }
@@ -351,7 +382,10 @@ internal fun HazardMapContent(
       title = { Text(if (state.reportSubmissionSuccess) "Report saved" else "Report time-limited hazard") },
       text = {
         if (state.reportSubmissionSuccess) {
-          Text("Your observation is stored on this device and expires automatically after $ttlHours hours.")
+          Text(
+            state.duplicateActionMessage
+              ?: "Your observation is stored on this device and expires automatically after $ttlHours hours."
+          )
         } else {
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
