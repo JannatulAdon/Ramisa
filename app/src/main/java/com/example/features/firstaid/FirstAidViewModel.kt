@@ -14,7 +14,8 @@ data class FirstAidTopic(
   val urgencyLevel: String, // "CRITICAL", "MODERATE", "URGENT"
   val quickAction: String,
   val steps: List<String>,
-  val warnings: List<String>
+  val warnings: List<String>,
+  val sourceCitation: String = "IFRC / Red Crescent First Aid Guidelines (Reviewed 2026-11)"
 )
 
 data class FirstAidUiState(

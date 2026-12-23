@@ -17,5 +17,8 @@ data class SafetyTip(
   val detailsEn: String,
   val detailsBn: String,
   val category: TipCategory,
-  val legalActRef: String? = null
+  val legalActRef: String? = null,
+  val sourceOrganization: String = "Bangladesh National Safety Directory",
+  val sourceReferenceUrl: String = "https://www.police.gov.bd/en/hot_line_number",
+  val lastReviewed: String = "Reviewed 2026-11"
 )

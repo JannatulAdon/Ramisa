@@ -72,18 +72,6 @@ fun WellnessCounselingScreen(
   onNavigateBack: () -> Unit,
   modifier: Modifier = Modifier
 ) {
-  val uiState by viewModel.uiState.collectAsState()
-  val context = LocalContext.current
-  val uriHandler = LocalUriHandler.current
-
-  val animatedScale by animateFloatAsState(
-    targetValue = if (uiState.isBreathingActive) {
-      if (uiState.breathingPhase.contains("Inhale") || uiState.breathingPhase.contains("Hold")) 1.25f else 0.85f
-    } else 1.0f,
-    animationSpec = tween(durationMillis = 3800),
-    label = "breath_scale"
-  )
-
   Scaffold(
     topBar = {
       TopAppBar(
@@ -116,13 +104,34 @@ fun WellnessCounselingScreen(
     modifier = modifier.fillMaxSize(),
     containerColor = MaterialTheme.colorScheme.background
   ) { paddingValues ->
-    LazyColumn(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(paddingValues)
-        .padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    WellnessContent(
+      viewModel = viewModel,
+      modifier = Modifier.fillMaxSize().padding(paddingValues)
+    )
+  }
+}
+
+@Composable
+fun WellnessContent(
+  viewModel: WellnessViewModel,
+  modifier: Modifier = Modifier
+) {
+  val uiState by viewModel.uiState.collectAsState()
+  val context = LocalContext.current
+  val uriHandler = LocalUriHandler.current
+
+  val animatedScale by animateFloatAsState(
+    targetValue = if (uiState.isBreathingActive) {
+      if (uiState.breathingPhase.contains("Inhale") || uiState.breathingPhase.contains("Hold")) 1.25f else 0.85f
+    } else 1.0f,
+    animationSpec = tween(durationMillis = 3800),
+    label = "breath_scale"
+  )
+
+  LazyColumn(
+    modifier = modifier.padding(horizontal = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp)
+  ) {
 
       // Notification banner
       item {
@@ -334,5 +343,4 @@ fun WellnessCounselingScreen(
         Spacer(modifier = Modifier.height(30.dp))
       }
     }
-  }
 }

@@ -53,30 +53,23 @@ class RamisaNavigationSmokeTest {
     waitFor("route_tools_hub")
     capturePreview("tools")
     val tools = listOf(
+      Tool("Journey & ride monitor", "safe_journey"),
+      Tool("Safety check-in timer", "safety_timer"),
       Tool("Emergency contacts", "contacts", "emergency_contacts"),
       Tool("Fake call", "fake_call"),
+      Tool("Sound monitor (YAMNet)", "threat_guard"),
       Tool("Siren & strobe", "siren_strobe"),
-      Tool("Lock screen SOS", "lockscreen_sos", "lock_screen_sos"),
-      Tool("Offline mesh", "mesh_network"),
-      Tool("Safe journey", "safe_journey"),
-      Tool("Safety map", "danger_map"),
-      Tool("Safe places", "safe_places"),
-      Tool("Ride safety", "ride_safety"),
-      Tool("Safety timer", "safety_timer"),
-      Tool("Offline maps", "offline_maps"),
-      Tool("AI Threat Guard", "threat_guard"),
       Tool("Hardware SOS", "hardware_trigger"),
-      Tool("Low-battery auto-ping", "battery_ping"),
+      Tool("Lock screen SOS", "lockscreen_sos", "lock_screen_sos"),
+      Tool("Low-battery ping", "battery_ping"),
       Tool("Stealth calculator", "stealth_mode"),
-      Tool("Incident history", "history"),
+      Tool("Offline mesh preview", "mesh_network"),
+      Tool("Safety map & safe places", "danger_map"),
+      Tool("Reviewed guides & first aid", "legal_guide", "safety_guide"),
+      Tool("CyberGuard threat analysis", "cyber_crime", "cyber_crime_support"),
+      Tool("Legal aid & GD drafter", "legal_aid"),
       Tool("Community safety", "community_safety"),
-      Tool("Volunteer escort", "volunteer_escort"),
-      Tool("Safety guide & rights", "legal_guide", "safety_guide"),
-      Tool("Legal aid & GD", "legal_aid"),
-      Tool("Cyber harassment support", "cyber_crime", "cyber_crime_support"),
-      Tool("First aid", "first_aid"),
-      Tool("Wellness & counseling", "wellness", "wellness_counseling"),
-      Tool("Self-defense guides", "self_defense")
+      Tool("Incident history", "history")
     )
     for (tool in tools) {
       waitFor("search_tools")
@@ -87,7 +80,7 @@ class RamisaNavigationSmokeTest {
       compose.onNodeWithTag(tag).performClick()
       waitFor("route_${tool.route}")
       if (tool.route == "danger_map" && capturePreviews) {
-        waitFor("canvas_danger_heatmap")
+        waitFor("canvas_hazard_map")
         compose.waitUntil(timeoutMillis = 25_000) {
           compose.onAllNodesWithText("Loading map", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
@@ -113,7 +106,6 @@ class RamisaNavigationSmokeTest {
     if (!capturePreviews) return
     compose.waitForIdle()
     val instrumentation = InstrumentationRegistry.getInstrumentation()
-    // Let the emulator composite Compose and MapLibre's native texture into the same frame.
     instrumentation.waitForIdleSync()
     SystemClock.sleep(350)
     val screenshot = instrumentation.uiAutomation.takeScreenshot() ?: return

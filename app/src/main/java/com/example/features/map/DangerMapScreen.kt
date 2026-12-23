@@ -43,6 +43,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,12 +64,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.location.EmergencyLocationManager
 import com.example.domain.model.HazardCategory
 import com.example.domain.model.HazardReport
 import com.example.domain.model.HazardVerificationStatus
+import com.example.features.places.SafePlacesContent
+import com.example.features.places.SafePlacesViewModel
 import kotlinx.coroutines.launch
 import org.maplibre.android.geometry.LatLng
+
+private enum class MapHubTab(val title: String) {
+  HAZARDS("Hazard Map"),
+  SAFE_PLACES("Safe Places"),
+  OFFLINE_MAPS("Offline Maps")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,12 +86,16 @@ fun DangerMapScreen(
   viewModel: DangerMapViewModel,
   onNavigateBack: () -> Unit,
   onTriggerSos: () -> Unit = {},
+  initialTab: Int = 0,
+  safePlacesViewModel: SafePlacesViewModel = viewModel(),
+  offlineMapsViewModel: OfflineMapsViewModel = viewModel(),
   modifier: Modifier = Modifier
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val snackbar = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
+  var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
   val permissionRequest = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestMultiplePermissions()
   ) { grants ->
@@ -98,25 +113,27 @@ fun DangerMapScreen(
     snackbarHost = { SnackbarHost(snackbar) },
     topBar = {
       TopAppBar(
-        title = { Text("Hazard report map") },
+        title = { Text("Safety map & places") },
         navigationIcon = {
           IconButton(onClick = onNavigateBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
           }
         },
         actions = {
-          IconButton(
-            onClick = {
-              val location = state.deviceLocation
-              if (location != null && viewModel.isFresh(location)) {
-                viewModel.openReportDialog(LatLng(location.latitude, location.longitude))
-              } else {
-                scope.launch { snackbar.showSnackbar("Press and hold a spot on the map to log a time-limited report.") }
-              }
-            },
-            modifier = Modifier.testTag("btn_report_unsafe_spot")
-          ) {
-            Icon(Icons.Default.AddLocation, contentDescription = "Report a hazard")
+          if (selectedTab == 0) {
+            IconButton(
+              onClick = {
+                val location = state.deviceLocation
+                if (location != null && viewModel.isFresh(location)) {
+                  viewModel.openReportDialog(LatLng(location.latitude, location.longitude))
+                } else {
+                  scope.launch { snackbar.showSnackbar("Press and hold a spot on the map to log a time-limited report.") }
+                }
+              },
+              modifier = Modifier.testTag("btn_report_unsafe_spot")
+            ) {
+              Icon(Icons.Default.AddLocation, contentDescription = "Report a hazard")
+            }
           }
           TextButton(onClick = onTriggerSos) {
             Text("SOS", color = MaterialTheme.colorScheme.error)
@@ -125,16 +142,38 @@ fun DangerMapScreen(
       )
     }
   ) { padding ->
-    HazardMapContent(
-      state = state,
-      viewModel = viewModel,
-      onRequestLocation = {
-        if (EmergencyLocationManager.hasLocationPermission(context)) viewModel.refreshLocation()
-        else permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-      },
-      snackbar = snackbar,
-      modifier = Modifier.fillMaxSize().padding(padding)
-    )
+    Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+      TabRow(selectedTabIndex = selectedTab) {
+        MapHubTab.entries.forEachIndexed { index, tab ->
+          Tab(
+            selected = selectedTab == index,
+            onClick = { selectedTab = index },
+            text = { Text(tab.title) },
+            modifier = Modifier.testTag("tab_map_${tab.name.lowercase()}")
+          )
+        }
+      }
+      when (MapHubTab.entries[selectedTab]) {
+        MapHubTab.HAZARDS -> HazardMapContent(
+          state = state,
+          viewModel = viewModel,
+          onRequestLocation = {
+            if (EmergencyLocationManager.hasLocationPermission(context)) viewModel.refreshLocation()
+            else permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+          },
+          snackbar = snackbar,
+          modifier = Modifier.fillMaxSize().padding(top = 8.dp)
+        )
+        MapHubTab.SAFE_PLACES -> SafePlacesContent(
+          viewModel = safePlacesViewModel,
+          modifier = Modifier.fillMaxSize().padding(top = 8.dp)
+        )
+        MapHubTab.OFFLINE_MAPS -> OfflineMapsContent(
+          viewModel = offlineMapsViewModel,
+          modifier = Modifier.fillMaxSize().padding(top = 8.dp)
+        )
+      }
+    }
   }
 }
 

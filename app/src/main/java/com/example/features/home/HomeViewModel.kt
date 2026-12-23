@@ -7,6 +7,7 @@ import com.example.core.location.EmergencyLocationManager
 import com.example.core.sms.EmergencySmsDispatcher
 import com.example.data.local.AppDatabase
 import com.example.data.repository.AppSessionManager
+import com.example.data.repository.JourneyRepositoryImpl
 import com.example.domain.model.EmergencyStatus
 import com.example.domain.model.GeoLocation
 import com.example.domain.model.UserProfile
@@ -29,7 +30,8 @@ data class HomeUiState(
   val currentLocation: GeoLocation? = null,
   val isGpsHardwareEnabled: Boolean = true,
   val isRefreshingLocation: Boolean = false,
-  val lastSafetyCheckTime: String = "Not checked yet"
+  val lastSafetyCheckTime: String = "Not checked yet",
+  val activeJourneyLabel: String? = null
 )
 
 class HomeViewModel : ViewModel() {
@@ -59,6 +61,16 @@ class HomeViewModel : ViewModel() {
     viewModelScope.launch {
       EmergencyLocationManager.isGpsHardwareEnabled.collect { enabled ->
         _uiState.update { it.copy(isGpsHardwareEnabled = enabled) }
+      }
+    }
+
+    viewModelScope.launch {
+      JourneyRepositoryImpl.shared.activeJourney.collect { journey ->
+        val label = journey?.let {
+          val plate = it.vehiclePlateNumber.takeIf { p -> p.isNotBlank() }?.let { p -> " · $p" } ?: ""
+          "${it.startLocation} → ${it.destination}$plate"
+        }
+        _uiState.update { it.copy(activeJourneyLabel = label) }
       }
     }
   }

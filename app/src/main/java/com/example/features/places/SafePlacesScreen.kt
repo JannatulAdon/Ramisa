@@ -76,20 +76,7 @@ fun SafePlacesScreen(
   onNavigateBack: () -> Unit,
   modifier: Modifier = Modifier
 ) {
-  val uiState by viewModel.uiState.collectAsState()
-  val context = LocalContext.current
-  val snackbar = remember { SnackbarHostState() }
-  val scope = rememberCoroutineScope()
-
-  LaunchedEffect(uiState.dialIntentNumber) {
-    uiState.dialIntentNumber?.let { phone ->
-      viewModel.clearDialIntent()
-      if (!openDialer(context, phone)) snackbar.showSnackbar("No dialer app is available.")
-    }
-  }
-
   Scaffold(
-    snackbarHost = { SnackbarHost(snackbar) },
     topBar = {
       TopAppBar(
         title = {
@@ -114,10 +101,34 @@ fun SafePlacesScreen(
     modifier = modifier.fillMaxSize(),
     containerColor = MaterialTheme.colorScheme.background
   ) { paddingValues ->
+    SafePlacesContent(
+      viewModel = viewModel,
+      modifier = Modifier.fillMaxSize().padding(paddingValues)
+    )
+  }
+}
+
+@Composable
+fun SafePlacesContent(
+  viewModel: SafePlacesViewModel,
+  modifier: Modifier = Modifier
+) {
+  val uiState by viewModel.uiState.collectAsState()
+  val context = LocalContext.current
+  val snackbar = remember { SnackbarHostState() }
+  val scope = rememberCoroutineScope()
+
+  LaunchedEffect(uiState.dialIntentNumber) {
+    uiState.dialIntentNumber?.let { phone ->
+      viewModel.clearDialIntent()
+      if (!openDialer(context, phone)) snackbar.showSnackbar("No dialer app is available.")
+    }
+  }
+
+  Box(modifier = modifier) {
     Column(
       modifier = Modifier
         .fillMaxSize()
-        .padding(paddingValues)
         .padding(horizontal = 18.dp)
     ) {
       Spacer(modifier = Modifier.height(6.dp))
@@ -194,6 +205,7 @@ fun SafePlacesScreen(
         }
       }
     }
+    SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
   }
 }
 

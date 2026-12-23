@@ -68,8 +68,6 @@ fun SelfDefenseScreen(
   onTriggerSos: () -> Unit,
   modifier: Modifier = Modifier
 ) {
-  val uiState by viewModel.uiState.collectAsState()
-
   Scaffold(
     topBar = {
       TopAppBar(
@@ -102,13 +100,24 @@ fun SelfDefenseScreen(
     modifier = modifier.fillMaxSize(),
     containerColor = MaterialTheme.colorScheme.background
   ) { paddingValues ->
-    LazyColumn(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(paddingValues)
-        .padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    SelfDefenseContent(
+      viewModel = viewModel,
+      modifier = Modifier.fillMaxSize().padding(paddingValues)
+    )
+  }
+}
+
+@Composable
+fun SelfDefenseContent(
+  viewModel: SelfDefenseViewModel,
+  modifier: Modifier = Modifier
+) {
+  val uiState by viewModel.uiState.collectAsState()
+
+  LazyColumn(
+    modifier = modifier.padding(horizontal = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp)
+  ) {
 
       // Header overview banner
       item {
@@ -239,7 +248,6 @@ fun SelfDefenseScreen(
         Spacer(modifier = Modifier.height(30.dp))
       }
     }
-  }
 
   // Detail Modal Dialog for Selected Move
   uiState.selectedMove?.let { move ->

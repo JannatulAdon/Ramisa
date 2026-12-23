@@ -45,10 +45,6 @@ fun OfflineMapsScreen(
   onNavigateBack: () -> Unit,
   viewModel: OfflineMapsViewModel = viewModel()
 ) {
-  val state by viewModel.uiState.collectAsStateWithLifecycle()
-  var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
-  var previewId by rememberSaveable { mutableStateOf<String?>(null) }
-
   Scaffold(topBar = {
     TopAppBar(title = { Text("Offline maps") }, navigationIcon = {
       IconButton(onClick = onNavigateBack) {
@@ -56,10 +52,26 @@ fun OfflineMapsScreen(
       }
     })
   }) { padding ->
-    LazyColumn(
-      modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    OfflineMapsContent(
+      viewModel = viewModel,
+      modifier = Modifier.fillMaxSize().padding(padding)
+    )
+  }
+}
+
+@Composable
+fun OfflineMapsContent(
+  viewModel: OfflineMapsViewModel = viewModel(),
+  modifier: Modifier = Modifier
+) {
+  val state by viewModel.uiState.collectAsStateWithLifecycle()
+  var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+  var previewId by rememberSaveable { mutableStateOf<String?>(null) }
+
+  LazyColumn(
+    modifier = modifier.padding(horizontal = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp)
+  ) {
       item {
         Text(
           "Download a city area to view its streets without internet. Routing requires a navigation app.",
@@ -119,7 +131,6 @@ fun OfflineMapsScreen(
         }
       }
     }
-  }
 
   state.regions.firstOrNull { it.id == deleteId }?.let { region ->
     AlertDialog(
