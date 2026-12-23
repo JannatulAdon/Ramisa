@@ -60,53 +60,6 @@ import com.example.ui.theme.PinkContainer
 import com.example.ui.theme.PinkPrimary
 import com.example.ui.theme.PinkPrimaryDark
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SelfDefenseScreen(
-  viewModel: SelfDefenseViewModel,
-  onNavigateBack: () -> Unit,
-  onTriggerSos: () -> Unit,
-  modifier: Modifier = Modifier
-) {
-  Scaffold(
-    topBar = {
-      TopAppBar(
-        title = {
-          Column {
-            Text(
-              text = "Practical Self-Defense",
-              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
-            Text(
-              text = "Emergency escape maneuvers & physical security (আত্মরক্ষা)",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-          }
-        },
-        navigationIcon = {
-          IconButton(onClick = onNavigateBack) {
-            Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
-          }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = MaterialTheme.colorScheme.primary,
-          titleContentColor = Color.White,
-          navigationIconContentColor = Color.White,
-          actionIconContentColor = Color.White
-        )
-      )
-    },
-    modifier = modifier.fillMaxSize(),
-    containerColor = MaterialTheme.colorScheme.background
-  ) { paddingValues ->
-    SelfDefenseContent(
-      viewModel = viewModel,
-      modifier = Modifier.fillMaxSize().padding(paddingValues)
-    )
-  }
-}
-
 @Composable
 fun SelfDefenseContent(
   viewModel: SelfDefenseViewModel,

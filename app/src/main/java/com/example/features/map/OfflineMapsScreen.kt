@@ -39,26 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.NumberFormat
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun OfflineMapsScreen(
-  onNavigateBack: () -> Unit,
-  viewModel: OfflineMapsViewModel = viewModel()
-) {
-  Scaffold(topBar = {
-    TopAppBar(title = { Text("Offline maps") }, navigationIcon = {
-      IconButton(onClick = onNavigateBack) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-      }
-    })
-  }) { padding ->
-    OfflineMapsContent(
-      viewModel = viewModel,
-      modifier = Modifier.fillMaxSize().padding(padding)
-    )
-  }
-}
-
 @Composable
 fun OfflineMapsContent(
   viewModel: OfflineMapsViewModel = viewModel(),

@@ -315,7 +315,7 @@ object RamisaSafetyEngine {
     val conciseSms = buildString {
       append("[${category.labelEn}]")
       input.activeJourneySummary?.takeIf { it.isNotBlank() }?.let { append(" Trip: $it.") }
-      input.userNote.trim().takeIf { it.isNotBlank() }?.let { append(" Note: ${it.take(90)}") }
+      input.userNote.trim().takeIf { it.isNotBlank() }?.let { append(" ${it.take(90)}") }
     }.trim()
 
     val formattedTime = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(input.timestampMillis))

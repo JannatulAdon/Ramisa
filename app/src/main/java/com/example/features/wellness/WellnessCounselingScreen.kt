@@ -65,52 +65,6 @@ import com.example.ui.theme.PinkContainer
 import com.example.ui.theme.PinkPrimary
 import com.example.ui.theme.PinkPrimaryDark
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun WellnessCounselingScreen(
-  viewModel: WellnessViewModel,
-  onNavigateBack: () -> Unit,
-  modifier: Modifier = Modifier
-) {
-  Scaffold(
-    topBar = {
-      TopAppBar(
-        title = {
-          Column {
-            Text(
-              text = "Wellness and support",
-              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
-            Text(
-              text = "Breathing, grounding and support contacts",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-          }
-        },
-        navigationIcon = {
-          IconButton(onClick = onNavigateBack) {
-            Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
-          }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = MaterialTheme.colorScheme.primary,
-          titleContentColor = Color.White,
-          navigationIconContentColor = Color.White,
-          actionIconContentColor = Color.White
-        )
-      )
-    },
-    modifier = modifier.fillMaxSize(),
-    containerColor = MaterialTheme.colorScheme.background
-  ) { paddingValues ->
-    WellnessContent(
-      viewModel = viewModel,
-      modifier = Modifier.fillMaxSize().padding(paddingValues)
-    )
-  }
-}
-
 @Composable
 fun WellnessContent(
   viewModel: WellnessViewModel,

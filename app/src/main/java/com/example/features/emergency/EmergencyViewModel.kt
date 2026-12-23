@@ -14,6 +14,7 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.toDomain
 import com.example.data.repository.AppSessionManager
 import com.example.data.repository.EmergencyRepositoryImpl
+import com.example.data.repository.JourneyRepositoryImpl
 import com.example.domain.model.EmergencyContact
 import com.example.domain.model.EmergencyStatus
 import com.example.domain.model.GeoLocation
@@ -103,15 +104,21 @@ class EmergencyViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
-  private fun buildSummary(state: EmergencyUiState): RamisaSafetyEngine.IncidentSummaryResult =
-    RamisaSafetyEngine.classifyAndSummarizeIncident(
+  private fun buildSummary(state: EmergencyUiState): RamisaSafetyEngine.IncidentSummaryResult {
+    val activeTrip = JourneyRepositoryImpl.shared.activeJourney.value?.let { trip ->
+      val plate = trip.vehiclePlateNumber.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+      "${trip.startLocation} -> ${trip.destination}$plate"
+    }
+    return RamisaSafetyEngine.classifyAndSummarizeIncident(
       RamisaSafetyEngine.IncidentContextInput(
         triggerType = state.triggerType,
         selectedSituation = state.selectedSituation,
         userNote = state.incidentNoteDraft,
-        location = state.location.takeIf { it.isAvailable }
+        location = state.location.takeIf { it.isAvailable },
+        activeJourneySummary = activeTrip
       )
     )
+  }
 
   fun refreshPermissions() {
     val granted = ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
@@ -145,8 +152,16 @@ class EmergencyViewModel(application: Application) : AndroidViewModel(applicatio
         smsStatusSummary = "Preparing your confirmed SMS request…") }
       try {
         val event = emergencyRepository.triggerSos(_uiState.value.location.takeIf { it.isAvailable }, triggerType, note).getOrThrow()
-        _uiState.update { it.copy(status = EmergencyStatus.SOS_ACTIVE, triggerType = triggerType,
-          emergencyEventId = event.id, elapsedSeconds = 0, pinErrorMessage = null) }
+        _uiState.update { state ->
+          val next = state.copy(
+            status = EmergencyStatus.SOS_ACTIVE,
+            triggerType = triggerType,
+            emergencyEventId = event.id,
+            elapsedSeconds = 0,
+            pinErrorMessage = null
+          )
+          next.copy(incidentSummary = buildSummary(next))
+        }
         startEmergencyTimer()
         val report = EmergencySmsDispatcher.dispatchEmergencySms(getApplication(), customNote = note,
           location = _uiState.value.location.takeIf { it.isAvailable }, eventId = event.id)
