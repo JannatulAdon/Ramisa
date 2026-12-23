@@ -7,10 +7,12 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.printToString
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -72,31 +74,38 @@ class RamisaNavigationSmokeTest {
       Tool("Incident history", "history")
     )
     for (tool in tools) {
-      waitFor("search_tools")
+      waitFor("search_tools", "before_${tool.route}")
       compose.onNodeWithTag("search_tools").performTextReplacement(tool.label)
       compose.onNodeWithTag("search_tools").performImeAction()
+      Espresso.closeSoftKeyboard()
       val tag = "tool_${tool.tag}"
-      waitFor(tag)
+      waitFor(tag, "find_${tool.route}")
       compose.onNodeWithTag(tag).performClick()
-      waitFor("route_${tool.route}")
+      waitFor("route_${tool.route}", "open_${tool.route}")
       if (tool.route == "danger_map" && capturePreviews) {
-        waitFor("canvas_hazard_map")
+        waitFor("canvas_hazard_map", "map_canvas")
         compose.waitUntil(timeoutMillis = 25_000) {
           compose.onAllNodesWithText("Loading map", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithTag("map_tiles_unavailable").assertDoesNotExist()
         capturePreview("map")
       }
+      Espresso.closeSoftKeyboard()
       Espresso.pressBack()
-      waitFor("route_tools_hub")
+      waitFor("route_tools_hub", "back_from_${tool.route}")
     }
   }
 
   private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
-  private fun waitFor(tag: String) {
-    compose.waitUntil(timeoutMillis = 8_000) { exists(tag) }
-    compose.onNodeWithTag(tag).assertIsDisplayed()
+  private fun waitFor(tag: String, step: String = tag) {
+    try {
+      compose.waitUntil(timeoutMillis = 8_000) { exists(tag) }
+      compose.onNodeWithTag(tag).assertIsDisplayed()
+    } catch (t: Throwable) {
+      val tree = runCatching { compose.onRoot(useUnmergedTree = true).printToString() }.getOrElse { it.toString() }
+      throw AssertionError("Failed at step=$step waiting for tag=$tag. Tree:\n${tree.take(2500)}", t)
+    }
   }
 
   private val capturePreviews

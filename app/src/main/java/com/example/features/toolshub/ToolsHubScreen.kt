@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -162,6 +163,11 @@ fun ToolsHubScreen(onNavigate: (Screen) -> Unit, onTriggerSos: () -> Unit) {
   var detailsRoute by rememberSaveable { mutableStateOf<String?>(null) }
   val listState = rememberLazyListState()
   val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
+  val dismissKeyboard = {
+    focusManager.clearFocus()
+    keyboardController?.hide()
+  }
   val scrollScope = rememberCoroutineScope()
   val matchingGroups = toolsByGroup
     .filterKeys { selectedGroup == null || selectedGroup == it }
@@ -215,7 +221,7 @@ fun ToolsHubScreen(onNavigate: (Screen) -> Unit, onTriggerSos: () -> Unit) {
           shape = RoundedCornerShape(14.dp),
           singleLine = true,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
+          keyboardActions = KeyboardActions(onSearch = { dismissKeyboard() })
         )
         LazyRow(
           contentPadding = PaddingValues(horizontal = 20.dp),
@@ -272,7 +278,10 @@ fun ToolsHubScreen(onNavigate: (Screen) -> Unit, onTriggerSos: () -> Unit) {
                         SafetyActionRow(
                           title = tool.title.text(isBangla),
                           icon = tool.icon,
-                          onClick = { onNavigate(tool.route) },
+                          onClick = {
+                            dismissKeyboard()
+                            onNavigate(tool.route)
+                          },
                           modifier = Modifier.weight(1f).heightIn(min = 72.dp).testTag(tool.testTag)
                         )
                         IconButton(
