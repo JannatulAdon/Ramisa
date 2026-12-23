@@ -85,7 +85,7 @@ fun SafetyTimerScreen(
               style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             )
             Text(
-              text = "Automatic distress trigger if unconfirmed (সময়সীমা গার্ড)",
+              text = "Check-in reminder & authorized SOS review (সময়সীমা গার্ড)",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -190,7 +190,7 @@ fun SafetyTimerScreen(
                     color = PinkPrimaryDark
                   )
                   Text(
-                    text = "until auto SOS",
+                    text = "until check-in alert",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                   )
@@ -248,7 +248,7 @@ fun SafetyTimerScreen(
                   Spacer(modifier = Modifier.width(10.dp))
                   Column {
                     Text(
-                      text = "SAFETY DEAD MAN'S SWITCH",
+                      text = "USER-AUTHORIZED CHECK-IN TIMER",
                       style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                       color = PinkPrimary
                     )

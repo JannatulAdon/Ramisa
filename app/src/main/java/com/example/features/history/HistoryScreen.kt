@@ -214,6 +214,15 @@ private fun HistoryEventCard(event: EmergencyEvent) {
         )
       }
 
+      if (event.classificationLabel.isNotBlank()) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+          text = "Classification: ${event.classificationLabel}",
+          style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+          color = MaterialTheme.colorScheme.primary
+        )
+      }
+
       if (event.notes.isNotBlank()) {
         Spacer(modifier = Modifier.height(6.dp))
         Text(

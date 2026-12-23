@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.ai.RamisaSafetyEngine
 import com.example.core.location.EmergencyLocationManager
 import com.example.core.sms.EmergencySmsDispatcher
 import com.example.core.sms.SmsDispatchReport
@@ -49,7 +50,11 @@ data class EmergencyUiState(
   val isDispatching: Boolean = false,
   val deliveredCount: Int = 0,
   val unknownCount: Int = 0,
-  val lastReport: SmsDispatchReport? = null
+  val lastReport: SmsDispatchReport? = null,
+  val selectedSituation: RamisaSafetyEngine.IncidentSituation? = null,
+  val incidentNoteDraft: String = "",
+  val incidentSummary: RamisaSafetyEngine.IncidentSummaryResult =
+    RamisaSafetyEngine.classifyAndSummarizeIncident(RamisaSafetyEngine.IncidentContextInput())
 )
 
 class EmergencyViewModel(application: Application) : AndroidViewModel(application) {
@@ -74,11 +79,39 @@ class EmergencyViewModel(application: Application) : AndroidViewModel(applicatio
     }
     viewModelScope.launch {
       EmergencyLocationManager.latestLocation.collect { location ->
-        if (location != null) _uiState.update { it.copy(location = location,
-          locationLabel = location.description(), isLiveLocationStreaming = false) }
+        if (location != null) _uiState.update { state ->
+          val updated = state.copy(location = location,
+            locationLabel = location.description(), isLiveLocationStreaming = false)
+          updated.copy(incidentSummary = buildSummary(updated))
+        }
       }
     }
   }
+
+  fun selectIncidentSituation(situation: RamisaSafetyEngine.IncidentSituation?) {
+    _uiState.update { state ->
+      val toggled = if (state.selectedSituation == situation) null else situation
+      val next = state.copy(selectedSituation = toggled)
+      next.copy(incidentSummary = buildSummary(next))
+    }
+  }
+
+  fun updateIncidentNoteDraft(note: String) {
+    _uiState.update { state ->
+      val next = state.copy(incidentNoteDraft = note)
+      next.copy(incidentSummary = buildSummary(next))
+    }
+  }
+
+  private fun buildSummary(state: EmergencyUiState): RamisaSafetyEngine.IncidentSummaryResult =
+    RamisaSafetyEngine.classifyAndSummarizeIncident(
+      RamisaSafetyEngine.IncidentContextInput(
+        triggerType = state.triggerType,
+        selectedSituation = state.selectedSituation,
+        userNote = state.incidentNoteDraft,
+        location = state.location.takeIf { it.isAvailable }
+      )
+    )
 
   fun refreshPermissions() {
     val granted = ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED

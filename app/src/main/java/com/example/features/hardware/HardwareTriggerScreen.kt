@@ -139,12 +139,12 @@ fun HardwareTriggerScreen(
             Spacer(modifier = Modifier.width(14.dp))
             Column {
               Text(
-                text = "DISCREET IN-POCKET TRIGGERS",
+                text = "SPECIFIC, TESTABLE TRIGGERS",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = SafeGreenDark
               )
               Text(
-                text = "Trigger emergency SOS without unlocking the screen or looking at the phone.",
+                text = "Use specific hardware triggers (accelerometer shake or in-app volume triple-tap). Simulated triggers open SOS review without auto-sending.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
               )
@@ -153,11 +153,11 @@ fun HardwareTriggerScreen(
         }
       }
 
-      // 1. Power Button Triple-Press
+      // 1. Power Button Triple-Press (Simulation Preview)
       item {
         TriggerConfigCard(
-          title = "Power Button 3x Quick Press",
-          subtitle = "Press the power lock key rapidly 3 times to initiate silent SOS broadcast.",
+          title = "Power Button 3x (Preview)",
+          subtitle = "Android restricts third-party apps from intercepting the power button. Use this card to preview the SOS review flow.",
           icon = Icons.Default.PowerSettingsNew,
           isChecked = uiState.config.isPowerTriplePressEnabled,
           onCheckedChange = { viewModel.togglePowerTriplePress(it) },
@@ -165,11 +165,11 @@ fun HardwareTriggerScreen(
         )
       }
 
-      // 2. Volume Rocker In-Pocket Hold
+      // 2. Volume Rocker In-App Triple-Tap
       item {
         TriggerConfigCard(
-          title = "Volume Key Discreet Shortcut",
-          subtitle = "Hold both volume buttons for 3 seconds or double tap volume-down in pocket.",
+          title = "Volume Key 3x Shortcut",
+          subtitle = "Press Volume Up or Down 3 times within 1.8s while RAMISA is open to open SOS review.",
           icon = Icons.Default.VolumeUp,
           isChecked = uiState.config.isVolumeShortcutEnabled,
           onCheckedChange = { viewModel.toggleVolumeShortcut(it) },
@@ -290,11 +290,11 @@ fun HardwareTriggerScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                   Text(
-                    text = "Wearable Smart Band SOS",
+                    text = "Wearable Smart Band (Preview)",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                   )
                   Text(
-                    text = if (uiState.config.isWearCompanionConnected) "Paired: ${uiState.config.wearDeviceName}" else "Pair Bluetooth smart band / watch",
+                    text = if (uiState.config.isWearCompanionConnected) "Simulated device: ${uiState.config.wearDeviceName}" else "Preview wearable SOS integration (no live BLE hardware)",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                     color = if (uiState.config.isWearCompanionConnected) SafeGreenDark else MaterialTheme.colorScheme.onSurfaceVariant
                   )
