@@ -37,6 +37,7 @@ class SafetyGuideUnitTest {
     testDispatcher.scheduler.advanceUntilIdle()
 
     assertTrue(viewModel.uiState.value.tips.isNotEmpty())
+    assertTrue(viewModel.uiState.value.tips.all { it.sourceOrganization.isNotBlank() && it.lastReviewed.isNotBlank() })
 
     // Filter by Legal Rights
     viewModel.selectCategory(TipCategory.LEGAL_RIGHTS)
