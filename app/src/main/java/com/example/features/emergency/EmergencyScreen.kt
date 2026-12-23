@@ -1,24 +1,31 @@
 package com.example.features.emergency
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.core.ai.RamisaSafetyEngine
 import com.example.core.location.EmergencyLocationManager
 import com.example.domain.model.EmergencyStatus
 
@@ -125,13 +133,50 @@ fun EmergencyScreen(
       }
       if (state.emergencyEventId.isNotBlank()) Button(onClick = { viewModel.showResolveDialog(true) },
         modifier = Modifier.fillMaxWidth().testTag("btn_resolve_sos")) { Text("I am safe • resolve emergency") }
+      Card(Modifier.fillMaxWidth().testTag("card_incident_summary_assistant")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("Incident summary helper (optional)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+          Text("Classifies your situation and builds a brief SMS/report note for your review. Never delays or auto-sends SOS.",
+            style = MaterialTheme.typography.bodySmall)
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(RamisaSafetyEngine.IncidentSituation.entries) { situation ->
+              FilterChip(
+                selected = state.selectedSituation == situation,
+                onClick = { viewModel.selectIncidentSituation(situation) },
+                label = { Text(situation.labelEn) }
+              )
+            }
+          }
+          OutlinedTextField(
+            value = state.incidentNoteDraft,
+            onValueChange = viewModel::updateIncidentNoteDraft,
+            label = { Text("Optional context (vehicle, landmark, injury)") },
+            modifier = Modifier.fillMaxWidth().testTag("input_incident_context"),
+            singleLine = true
+          )
+          Text("Category: ${state.incidentSummary.categoryLabel}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+          Text(state.incidentSummary.conciseSmsSummary, style = MaterialTheme.typography.bodySmall)
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+              onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("RAMISA Incident Summary", state.incidentSummary.detailedSummary))
+                Toast.makeText(context, "Incident summary copied", Toast.LENGTH_SHORT).show()
+              },
+              modifier = Modifier.testTag("btn_copy_incident_summary")
+            ) { Text("Copy full summary") }
+          }
+        }
+      }
     }
   }
   if (confirmSend) AlertDialog(onDismissRequest = { confirmSend = false },
     title = { Text("Send emergency SMS?") }, text = {
+      val attachedNote = state.incidentSummary.conciseSmsSummary
       Text("This sends an SOS${if (state.location.isAvailable) " with your device location" else " (location may be unavailable)"} to ${enabledContacts.joinToString { it.name }}." +
-        if (state.emergencyEventId.isNotBlank()) " This is a new send; previous messages cannot be recalled and recipients may receive another SMS." else " No phone call is placed.")
-    }, confirmButton = { Button(onClick = { confirmSend = false; viewModel.triggerSos(autoCall = false) },
+        "\n\nAttached summary: $attachedNote" +
+        if (state.emergencyEventId.isNotBlank()) "\n\nThis is a new send; previous messages cannot be recalled." else "\n\nNo phone call is placed.")
+    }, confirmButton = { Button(onClick = { confirmSend = false; viewModel.triggerSos(note = state.incidentSummary.conciseSmsSummary, autoCall = false) },
       modifier = Modifier.testTag("confirm_send_sms")) { Text("Send SMS now") } },
     dismissButton = { TextButton(onClick = { confirmSend = false }) { Text("Cancel") } })
   if (state.isResolveDialogVisible) AlertDialog(onDismissRequest = { viewModel.showResolveDialog(false) },

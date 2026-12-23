@@ -39,27 +39,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.NumberFormat
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OfflineMapsScreen(
-  onNavigateBack: () -> Unit,
-  viewModel: OfflineMapsViewModel = viewModel()
+fun OfflineMapsContent(
+  viewModel: OfflineMapsViewModel = viewModel(),
+  modifier: Modifier = Modifier
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
   var previewId by rememberSaveable { mutableStateOf<String?>(null) }
 
-  Scaffold(topBar = {
-    TopAppBar(title = { Text("Offline maps") }, navigationIcon = {
-      IconButton(onClick = onNavigateBack) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-      }
-    })
-  }) { padding ->
-    LazyColumn(
-      modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+  LazyColumn(
+    modifier = modifier.padding(horizontal = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp)
+  ) {
       item {
         Text(
           "Download a city area to view its streets without internet. Routing requires a navigation app.",
@@ -119,7 +111,6 @@ fun OfflineMapsScreen(
         }
       }
     }
-  }
 
   state.regions.firstOrNull { it.id == deleteId }?.let { region ->
     AlertDialog(
@@ -144,7 +135,6 @@ fun OfflineMapsScreen(
         LiveSafetyMap(
           points = emptyList(),
           deviceLocation = null,
-          showRiskAreas = false,
           onPointClick = {},
           onMapLongPress = {},
           modifier = Modifier.fillMaxWidth().height(320.dp),

@@ -37,4 +37,21 @@ class JourneyUnitTest {
     assertTrue(repository.cancelJourney(journey.id).getOrThrow())
     assertEquals(JourneyStatus.CANCELLED, repository.journeyHistory.value.first().status)
   }
+
+  @Test
+  fun journeyStoresRideAndVehicleDetails() = runTest {
+    val repository = JourneyRepositoryImpl()
+    val journey = repository.startJourney(
+      startLocation = "Mirpur 10",
+      destination = "Shahbagh",
+      expectedArrivalMinutes = 40,
+      travelMode = TravelMode.RIDE_SHARE,
+      notes = "Pathao ride",
+      vehiclePlateNumber = "Dhaka Metro-Ga 12-3456",
+      driverInfo = "Driver Hasan"
+    ).getOrThrow()
+    assertEquals(TravelMode.RIDE_SHARE, journey.travelMode)
+    assertEquals("Dhaka Metro-Ga 12-3456", journey.vehiclePlateNumber)
+    assertEquals("Driver Hasan", journey.driverInfo)
+  }
 }

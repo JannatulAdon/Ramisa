@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import com.example.core.ai.RamisaSafetyEngine
 import com.example.domain.model.AlertDispatchResult
 import com.example.domain.model.EmergencyEvent
 import com.example.domain.model.EmergencyStatus
@@ -28,9 +29,17 @@ class EmergencyRepositoryImpl : EmergencyRepository {
     sendSilentAlarm: Boolean): Result<EmergencyEvent> {
     val actual = location?.takeIf { it.isAvailable }
     _currentLocation.value = actual ?: GeoLocation()
+    val noteText = customNote.ifBlank { if (sendSilentAlarm) "Silent SOS requested" else "SOS requested" }
+    val classified = RamisaSafetyEngine.classifyAndSummarizeIncident(
+      RamisaSafetyEngine.IncidentContextInput(
+        triggerType = triggerType,
+        userNote = customNote,
+        location = actual
+      )
+    )
     val event = EmergencyEvent(id = "EMG-${UUID.randomUUID()}", triggerType = triggerType,
       locationLabel = actual?.addressName ?: "Location unavailable", status = EmergencyStatus.SOS_ACTIVE,
-      notes = customNote.ifBlank { if (sendSilentAlarm) "Silent SOS requested" else "SOS requested" })
+      notes = noteText, classificationLabel = classified.categoryLabel, summaryText = classified.detailedSummary)
     _activeEmergency.value = event
     _emergencyHistory.update { listOf(event) + it }
     // No implicit public/community broadcast: trusted-contact SMS is the separately confirmed action.

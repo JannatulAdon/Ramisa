@@ -21,28 +21,24 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PhoneCallback
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.filled.SportsMartialArts
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -62,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -80,9 +77,9 @@ private data class ToolText(val english: String, val bangla: String) {
 }
 
 private enum class ToolGroup(val label: ToolText) {
-  EVERYDAY(ToolText("Everyday", "দৈনন্দিন")),
+  EVERYDAY(ToolText("Journeys & checks", "যাত্রা ও চেক-ইন")),
   PROTECTION(ToolText("Protection", "সুরক্ষা")),
-  SUPPORT(ToolText("Support", "সহায়তা"))
+  SUPPORT(ToolText("Maps, guides & support", "মানচিত্র, গাইড ও সহায়তা"))
 }
 
 private data class SafetyTool(
@@ -100,81 +97,60 @@ private data class SafetyTool(
 
 private val toolsByGroup = mapOf(
   ToolGroup.EVERYDAY to listOf(
-    SafetyTool(Screen.SafeJourney, ToolText("Safe journey", "নিরাপদ যাত্রা"),
-      ToolText("Track a trip and check in on arrival", "যাত্রা ট্র্যাক করুন ও পৌঁছে জানান"),
-      Icons.Default.DirectionsWalk, "tool_safe_journey"),
-    SafetyTool(Screen.FakeCall, ToolText("Fake call", "ফেক কল"),
-      ToolText("Schedule a simulated incoming call", "নকল ইনকামিং কলের সময় ঠিক করুন"),
-      Icons.Default.PhoneCallback, "tool_fake_call"),
-    SafetyTool(Screen.SafetyTimer, ToolText("Safety timer", "নিরাপত্তা টাইমার"),
-      ToolText("Set a check-in deadline", "চেক-ইনের সময়সীমা ঠিক করুন"),
+    SafetyTool(Screen.SafeJourney, ToolText("Journey & ride monitor", "যাত্রা ও রাইড মনিটর"),
+      ToolText("Log vehicle details, share coordinates and check in on arrival", "গাড়ির তথ্য, অবস্থান শেয়ার ও পৌঁছে চেক-ইন"),
+      Icons.AutoMirrored.Filled.DirectionsWalk, "tool_safe_journey"),
+    SafetyTool(Screen.SafetyTimer, ToolText("Safety check-in timer", "চেক-ইন টাইমার"),
+      ToolText("Set a check-in deadline with optional SMS alert", "চেক-ইনের সময়সীমা ঠিক করুন"),
       Icons.Default.Timer, "tool_safety_timer"),
-    SafetyTool(Screen.RideSafety, ToolText("Ride safety", "যাত্রার নিরাপত্তা"),
-      ToolText("Record rickshaw, vehicle and trip details", "রিকশা, গাড়ি ও যাত্রার তথ্য রাখুন"),
-      Icons.Default.DirectionsWalk, "tool_ride_safety")
-  ),
-  ToolGroup.PROTECTION to listOf(
     SafetyTool(Screen.EmergencyContacts, ToolText("Emergency contacts", "জরুরি পরিচিতি"),
       ToolText("Manage trusted contacts and SMS recipients", "বিশ্বস্ত পরিচিতি ও SMS প্রাপক ঠিক করুন"),
       Icons.Default.Contacts, "tool_contacts"),
-    SafetyTool(Screen.ThreatGuard, ToolText("AI Threat Guard", "এআই থ্রেট গার্ড"),
-      ToolText("Monitor for distress sounds on your device", "ডিভাইসে বিপদের শব্দ শনাক্ত করুন"),
+    SafetyTool(Screen.FakeCall, ToolText("Fake call", "ফেক কল"),
+      ToolText("Schedule a simulated incoming call", "নকল ইনকামিং কলের সময় ঠিক করুন"),
+      Icons.Default.PhoneCallback, "tool_fake_call")
+  ),
+  ToolGroup.PROTECTION to listOf(
+    SafetyTool(Screen.ThreatGuard, ToolText("Sound monitor (YAMNet)", "শব্দ পর্যবেক্ষণ"),
+      ToolText("Opt-in on-device distress sound monitor", "ডিভাইসেই বিপদের শব্দ শনাক্ত করুন"),
       Icons.Default.Sensors, "tool_threat_guard"),
     SafetyTool(Screen.SirenStrobe, ToolText("Siren & strobe", "সাইরেন ও আলো"),
       ToolText("Play an alarm and flash the device light", "অ্যালার্ম বাজান ও ফ্ল্যাশ চালান"),
-      Icons.Default.VolumeUp, "tool_siren_strobe"),
+      Icons.AutoMirrored.Filled.VolumeUp, "tool_siren_strobe"),
     SafetyTool(Screen.HardwareTrigger, ToolText("Hardware SOS", "হার্ডওয়্যার SOS"),
-      ToolText("View shake and button shortcuts", "ফোন ঝাঁকানো ও বাটনের শর্টকাট দেখুন"),
+      ToolText("Configure shake and volume shortcuts", "ফোন ঝাঁকানো ও বাটনের শর্টকাট দেখুন"),
       Icons.Default.FlashOn, "tool_hardware_trigger"),
     SafetyTool(Screen.LockScreenSos, ToolText("Lock screen SOS", "লকস্ক্রিন SOS"),
       ToolText("Set up an SOS shortcut from the lock screen", "লকস্ক্রিন থেকে SOS শর্টকাট সেট করুন"),
       Icons.Default.Lock, "tool_lockscreen_sos"),
+    SafetyTool(Screen.BatteryPing, ToolText("Low-battery ping", "কম ব্যাটারি সতর্কতা"),
+      ToolText("Opt-in low-battery location alert", "কম ব্যাটারিতে অবস্থানের সতর্কতা পরিচালনা করুন"),
+      Icons.Default.BatteryAlert, "tool_battery_ping"),
     SafetyTool(Screen.StealthMode, ToolText("Stealth calculator", "গোপন ক্যালকুলেটর"),
-      ToolText("Open the discreet keypad and SOS shortcut", "গোপন কীপ্যাড ও SOS শর্টকাট খুলুন"),
+      ToolText("Discreet keypad and PIN unlock", "গোপন কীপ্যাড ও SOS শর্টকাট খুলুন"),
       Icons.Default.Lock, "tool_stealth_mode"),
-    SafetyTool(Screen.MeshNetwork, ToolText("Offline mesh", "অফলাইন মেশ"),
-      ToolText("Try an on-device relay simulation", "ডিভাইসে রিলের অনুশীলন দেখুন"),
-      Icons.Default.Hub, "tool_mesh_network"),
-    SafetyTool(Screen.BatteryPing, ToolText("Low-battery auto-ping", "কম ব্যাটারি সতর্কতা"),
-      ToolText("Manage the low-battery location alert", "কম ব্যাটারিতে অবস্থানের সতর্কতা পরিচালনা করুন"),
-      Icons.Default.BatteryAlert, "tool_battery_ping")
+    SafetyTool(Screen.MeshNetwork, ToolText("Offline mesh preview", "অফলাইন মেশ অনুশীলন"),
+      ToolText("On-device relay workflow preview", "ডিভাইসে রিলের অনুশীলন দেখুন"),
+      Icons.Default.Hub, "tool_mesh_network")
   ),
   ToolGroup.SUPPORT to listOf(
-    SafetyTool(Screen.SafePlaces, ToolText("Safe places", "নিরাপদ স্থান"),
-      ToolText("Browse police stations, hospitals and support locations", "থানা, হাসপাতাল ও সহায়তা কেন্দ্র দেখুন"),
-      Icons.Default.Place, "tool_safe_places"),
-    SafetyTool(Screen.DangerMap, ToolText("Safety map", "নিরাপত্তা মানচিত্র"),
-      ToolText("View reported danger zones and nearby areas", "ঘটনার রিপোর্ট ও আশপাশের এলাকা দেখুন"),
+    SafetyTool(Screen.DangerMap, ToolText("Safety map & safe places", "মানচিত্র ও নিরাপদ স্থান"),
+      ToolText("Time-limited hazard reports, police/hospital directory & offline maps", "সময়সীমাবদ্ধ রিপোর্ট, থানা/হাসপাতাল ও অফলাইন মানচিত্র"),
       Icons.Default.Map, "tool_danger_map"),
-    SafetyTool(Screen.OfflineMaps, ToolText("Offline maps", "অফলাইন মানচিত্র"),
-      ToolText("Manage saved map regions", "সংরক্ষিত মানচিত্র অঞ্চল পরিচালনা করুন"),
-      Icons.Default.Map, "tool_offline_maps"),
-    SafetyTool(Screen.CommunitySafety, ToolText("Community safety", "কমিউনিটি নিরাপত্তা"),
-      ToolText("Forum, area reports and alerts", "ফোরাম, এলাকার রিপোর্ট ও সতর্কতা"),
-      Icons.Default.Group, "tool_community_safety"),
-    SafetyTool(Screen.VolunteerEscort, ToolText("Volunteer escort", "স্বেচ্ছাসেবী সহায়তা"),
-      ToolText("Find peer escort information", "সহযাত্রীর সহায়তার তথ্য দেখুন"),
-      Icons.Default.Group, "tool_volunteer_escort"),
-    SafetyTool(Screen.SafetyGuide, ToolText("Safety guide & rights", "নিরাপত্তা নির্দেশিকা ও অধিকার"),
-      ToolText("Read safety guidance and legal rights", "নিরাপত্তা নির্দেশিকা ও আইনি অধিকার পড়ুন"),
+    SafetyTool(Screen.SafetyGuide, ToolText("Reviewed guides & first aid", "নির্দেশিকা ও প্রাথমিক চিকিৎসা"),
+      ToolText("Reviewed safety rights, first aid, self-defense & wellness helplines", "নিরাপত্তা অধিকার, চিকিৎসা, আত্মরক্ষা ও সহায়তা"),
       Icons.AutoMirrored.Filled.Assignment, "tool_legal_guide"),
-    SafetyTool(Screen.LegalAid, ToolText("Legal aid & GD", "আইনি সহায়তা ও জিডি"),
-      ToolText("Find legal support and draft a general diary", "আইনি সহায়তা খুঁজুন ও জিডির খসড়া লিখুন"),
-      Icons.Default.Gavel, "tool_legal_aid"),
-    SafetyTool(Screen.CyberCrimeSupport, ToolText("Cyber harassment support", "সাইবার হয়রানিতে সহায়তা"),
-      ToolText("Reporting resources and cybercrime contacts", "রিপোর্টের উপায় ও সাইবার অপরাধের যোগাযোগ"),
+    SafetyTool(Screen.CyberCrimeSupport, ToolText("CyberGuard threat analysis", "সাইবারগার্ড বিশ্লেষণ"),
+      ToolText("Analyze phishing, blackmail, impersonation & bullying", "ফিশিং, ব্ল্যাকমেইল, ফেক আইডি ও হয়রানি বিশ্লেষণ"),
       Icons.Default.Security, "tool_cyber_crime"),
-    SafetyTool(Screen.FirstAid, ToolText("First aid", "প্রাথমিক চিকিৎসা"),
-      ToolText("Read the offline first-aid guide", "অফলাইন প্রাথমিক চিকিৎসার নির্দেশিকা পড়ুন"),
-      Icons.Default.LocalHospital, "tool_first_aid"),
-    SafetyTool(Screen.WellnessCounseling, ToolText("Wellness & counseling", "সুস্থতা ও কাউন্সেলিং"),
-      ToolText("Find recovery and counseling resources", "মানসিক সহায়তা ও কাউন্সেলিংয়ের তথ্য খুঁজুন"),
-      Icons.Default.Spa, "tool_wellness"),
-    SafetyTool(Screen.SelfDefense, ToolText("Self-defense guides", "আত্মরক্ষার নির্দেশিকা"),
-      ToolText("Browse personal-safety guidance", "ব্যক্তিগত নিরাপত্তার নির্দেশিকা পড়ুন"),
-      Icons.Default.SportsMartialArts, "tool_self_defense"),
+    SafetyTool(Screen.LegalAid, ToolText("Legal aid & GD drafter", "আইনি সহায়তা ও জিডি"),
+      ToolText("Legal support contacts and General Diary drafter", "আইনি সহায়তা ও জিডির খসড়া লিখুন"),
+      Icons.Default.Gavel, "tool_legal_aid"),
+    SafetyTool(Screen.CommunitySafety, ToolText("Community safety", "কমিউনিটি নিরাপত্তা"),
+      ToolText("Forum, time-limited area observations & safe-walk", "ফোরাম ও সময়সীমাবদ্ধ এলাকার পর্যবেক্ষণ"),
+      Icons.Default.Group, "tool_community_safety"),
     SafetyTool(Screen.History, ToolText("Incident history", "ঘটনার ইতিহাস"),
-      ToolText("Review saved events and SMS status", "সংরক্ষিত ঘটনা ও SMS-এর অবস্থা দেখুন"),
+      ToolText("Review saved incident summaries and SMS receipts", "সংরক্ষিত ঘটনা ও SMS-এর অবস্থা দেখুন"),
       Icons.Default.History, "tool_history")
   )
 )
@@ -187,6 +163,11 @@ fun ToolsHubScreen(onNavigate: (Screen) -> Unit, onTriggerSos: () -> Unit) {
   var detailsRoute by rememberSaveable { mutableStateOf<String?>(null) }
   val listState = rememberLazyListState()
   val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
+  val dismissKeyboard = {
+    focusManager.clearFocus()
+    keyboardController?.hide()
+  }
   val scrollScope = rememberCoroutineScope()
   val matchingGroups = toolsByGroup
     .filterKeys { selectedGroup == null || selectedGroup == it }
@@ -240,7 +221,7 @@ fun ToolsHubScreen(onNavigate: (Screen) -> Unit, onTriggerSos: () -> Unit) {
           shape = RoundedCornerShape(14.dp),
           singleLine = true,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
+          keyboardActions = KeyboardActions(onSearch = { dismissKeyboard() })
         )
         LazyRow(
           contentPadding = PaddingValues(horizontal = 20.dp),
@@ -297,7 +278,10 @@ fun ToolsHubScreen(onNavigate: (Screen) -> Unit, onTriggerSos: () -> Unit) {
                         SafetyActionRow(
                           title = tool.title.text(isBangla),
                           icon = tool.icon,
-                          onClick = { onNavigate(tool.route) },
+                          onClick = {
+                            dismissKeyboard()
+                            onNavigate(tool.route)
+                          },
                           modifier = Modifier.weight(1f).heightIn(min = 72.dp).testTag(tool.testTag)
                         )
                         IconButton(

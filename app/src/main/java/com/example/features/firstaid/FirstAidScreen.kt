@@ -61,11 +61,9 @@ import com.example.ui.theme.PinkContainer
 import com.example.ui.theme.PinkPrimary
 import com.example.ui.theme.PinkPrimaryDark
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FirstAidScreen(
+fun FirstAidContent(
   viewModel: FirstAidViewModel,
-  onNavigateBack: () -> Unit,
   modifier: Modifier = Modifier
 ) {
   val uiState by viewModel.uiState.collectAsState()
@@ -151,6 +149,14 @@ fun FirstAidScreen(
               color = Color(0xFFD32F2F)
             )
           }
+
+          item {
+            Text(
+              text = "Source: ${topic.sourceCitation}",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          }
         }
       },
       confirmButton = {
@@ -164,45 +170,10 @@ fun FirstAidScreen(
     )
   }
 
-  Scaffold(
-    topBar = {
-      TopAppBar(
-        title = {
-          Column {
-            Text(
-              text = "Offline First Aid & Triage",
-              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
-            Text(
-              text = "Emergency medical, trauma & chemical triage (ফার্স্ট এইড)",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-          }
-        },
-        navigationIcon = {
-          IconButton(onClick = onNavigateBack) {
-            Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
-          }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = MaterialTheme.colorScheme.primary,
-          titleContentColor = Color.White,
-          navigationIconContentColor = Color.White,
-          actionIconContentColor = Color.White
-        )
-      )
-    },
-    modifier = modifier.fillMaxSize(),
-    containerColor = MaterialTheme.colorScheme.background
-  ) { paddingValues ->
-    LazyColumn(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(paddingValues)
-        .padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+  LazyColumn(
+    modifier = modifier.padding(horizontal = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp)
+  ) {
 
       // AMBULANCE SPEED CALL
       item {
@@ -354,5 +325,4 @@ fun FirstAidScreen(
         Spacer(modifier = Modifier.height(30.dp))
       }
     }
-  }
 }

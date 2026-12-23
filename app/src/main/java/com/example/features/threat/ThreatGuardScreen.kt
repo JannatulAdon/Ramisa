@@ -116,8 +116,19 @@ fun ThreatGuardScreen(
     modifier = modifier.fillMaxSize(),
     topBar = {
       TopAppBar(
-        title = { Text("AI sound monitor", fontWeight = FontWeight.Bold) },
-        navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.Default.ArrowBack, "Back") } }
+        title = { Text("Sound monitor", fontWeight = FontWeight.Bold) },
+        navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.Default.ArrowBack, "Back") } },
+        actions = {
+          TextButton(
+            onClick = {
+              viewModel.stopMonitoring()
+              onTriggerSos()
+            },
+            modifier = Modifier.testTag("btn_threat_manual_sos")
+          ) {
+            Text("SOS", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+          }
+        }
       )
     }
   ) { contentPadding ->
@@ -178,6 +189,7 @@ fun ThreatGuardScreen(
             AudioInputSource.NONE -> "No audio result yet"
           }, style = MaterialTheme.typography.labelMedium)
           Text(uiState.analysisResult.recommendedAction)
+          Text(uiState.methodologyNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           val score = uiState.analysisResult.screamModelScore
           if (score != null) {
             Text(String.format(Locale.US, "Screaming model score: %.3f", score), fontWeight = FontWeight.Bold,

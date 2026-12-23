@@ -103,7 +103,6 @@ sealed interface MapCameraAction {
 internal fun LiveSafetyMap(
   points: List<MapPoint>,
   deviceLocation: LatLng?,
-  showRiskAreas: Boolean,
   onPointClick: (String) -> Unit,
   onMapLongPress: (LatLng) -> Unit,
   modifier: Modifier = Modifier,
@@ -176,8 +175,8 @@ internal fun LiveSafetyMap(
         readyMap.addOnMapClickListener { location ->
           val pixel = readyMap.projection.toScreenLocation(location)
           val pins = android.graphics.RectF(pixel.x - 20, pixel.y - 20, pixel.x + 20, pixel.y + 20)
-          val id = readyMap.queryRenderedFeatures(pins, "ramisa-risk-pins").firstOrNull()
-            ?.getStringProperty("zoneId")
+          val id = readyMap.queryRenderedFeatures(pins, "ramisa-hazard-pins").firstOrNull()
+            ?.getStringProperty("reportId")
           id?.let(pointCallback)
           id != null
         }
@@ -202,11 +201,8 @@ internal fun LiveSafetyMap(
     renderReady = false
     style = null
     currentMap.setStyle(Style.Builder().fromUri(RamisaBaseMap.styleUrl)) { loaded ->
-      loaded.addSource(GeoJsonSource("ramisa-risk"))
-      loaded.addLayer(CircleLayer("ramisa-risk-areas", "ramisa-risk").withProperties(
-        circleColor(get("color")), circleRadius(28f), circleOpacity(0.24f)
-      ))
-      loaded.addLayer(CircleLayer("ramisa-risk-pins", "ramisa-risk").withProperties(
+      loaded.addSource(GeoJsonSource("ramisa-hazards"))
+      loaded.addLayer(CircleLayer("ramisa-hazard-pins", "ramisa-hazards").withProperties(
         circleColor(get("color")), circleRadius(get("pinSize")), circleStrokeColor(Color.WHITE),
         circleStrokeWidth(2f)
       ))
@@ -221,23 +217,22 @@ internal fun LiveSafetyMap(
     if (!renderReady) loadFailed = true
   }
 
-  LaunchedEffect(style, points, deviceLocation, showRiskAreas) {
+  LaunchedEffect(style, points, deviceLocation) {
     val loadedStyle = style ?: return@LaunchedEffect
     val features = points.map { pin ->
       Feature.fromGeometry(Point.fromLngLat(pin.coordinates.longitude, pin.coordinates.latitude)).apply {
-        addStringProperty("zoneId", pin.id)
+        addStringProperty("reportId", pin.id)
         addStringProperty("color", pin.color)
-        addNumberProperty("pinSize", if (pin.selected) 9f else 6f)
+        addNumberProperty("pinSize", if (pin.selected) 9f else 6.5f)
       }
     }
-    loadedStyle.getSourceAs<GeoJsonSource>("ramisa-risk")
+    loadedStyle.getSourceAs<GeoJsonSource>("ramisa-hazards")
       ?.setGeoJson(FeatureCollection.fromFeatures(features))
     val deviceFeatures = listOfNotNull(deviceLocation?.let {
       Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude))
     })
     loadedStyle.getSourceAs<GeoJsonSource>("ramisa-device")
       ?.setGeoJson(FeatureCollection.fromFeatures(deviceFeatures))
-    loadedStyle.getLayer("ramisa-risk-areas")?.setProperties(circleOpacity(if (showRiskAreas) 0.24f else 0f))
   }
 
   LaunchedEffect(map, cameraAction) {

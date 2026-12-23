@@ -65,11 +65,9 @@ import com.example.ui.theme.PinkContainer
 import com.example.ui.theme.PinkPrimary
 import com.example.ui.theme.PinkPrimaryDark
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WellnessCounselingScreen(
+fun WellnessContent(
   viewModel: WellnessViewModel,
-  onNavigateBack: () -> Unit,
   modifier: Modifier = Modifier
 ) {
   val uiState by viewModel.uiState.collectAsState()
@@ -84,45 +82,10 @@ fun WellnessCounselingScreen(
     label = "breath_scale"
   )
 
-  Scaffold(
-    topBar = {
-      TopAppBar(
-        title = {
-          Column {
-            Text(
-              text = "Wellness and support",
-              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
-            Text(
-              text = "Breathing, grounding and support contacts",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-          }
-        },
-        navigationIcon = {
-          IconButton(onClick = onNavigateBack) {
-            Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
-          }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = MaterialTheme.colorScheme.primary,
-          titleContentColor = Color.White,
-          navigationIconContentColor = Color.White,
-          actionIconContentColor = Color.White
-        )
-      )
-    },
-    modifier = modifier.fillMaxSize(),
-    containerColor = MaterialTheme.colorScheme.background
-  ) { paddingValues ->
-    LazyColumn(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(paddingValues)
-        .padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+  LazyColumn(
+    modifier = modifier.padding(horizontal = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp)
+  ) {
 
       // Notification banner
       item {
@@ -334,5 +297,4 @@ fun WellnessCounselingScreen(
         Spacer(modifier = Modifier.height(30.dp))
       }
     }
-  }
 }

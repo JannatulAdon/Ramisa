@@ -7,6 +7,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Static, reviewed safety and legal reference guidance from named institutional sources.
+ * Never generates unrestricted or unverified AI instructions.
+ */
 class SafetyGuideRepository {
 
   private val tips = listOf(
@@ -14,53 +18,68 @@ class SafetyGuideRepository {
       id = "tip_1",
       titleEn = "Rickshaw & CNG Safety in Dhaka",
       titleBn = "রিকশা ও সিএনজি চলাচলে সতর্কতা",
-      summaryEn = "Always note the registration plate and keep live tracking enabled.",
-      summaryBn = "সিএনজি বা রিকশায় ওঠার আগে নম্বর প্লেট দেখে নিন এবং ট্র্যাকিং চালু রাখুন।",
-      detailsEn = "Before boarding a CNG or Rickshaw, take a photo or note the Metro registration plate (e.g. ঢাকা মেট্রো-থ ১১-২২৩৩). Sit in the middle, keep your bag towards the inner side away from open grills, and always share your live location with a trusted guardian.",
-      detailsBn = "সিএনজি বা রিকশায় উঠার সময় ঢাকা মেট্রোর নাম্বার প্লেট লক্ষ্য করুন। ব্যাগ সবসময় ভেতরের দিকে রাখুন যাতে বাইরে থেকে কেউ টানতে না পারে। বিশ্বস্ত কাউকে লাইভ লোকেশন শেয়ার করে রাখুন।",
-      category = TipCategory.TRANSIT
+      summaryEn = "Note the Metro registration plate and share trip details before boarding.",
+      summaryBn = "সিএনজি বা রিকশায় ওঠার আগে নম্বর প্লেট দেখে নিন এবং যাত্রার তথ্য শেয়ার করুন।",
+      detailsEn = "Before boarding a CNG or Rickshaw, note the Metro registration plate (e.g. ঢাকা মেট্রো-থ ১১-২২৩৩). Sit away from open side grills and share your trip details with a trusted contact.",
+      detailsBn = "সিএনজি বা রিকশায় উঠার সময় ঢাকা মেট্রোর নাম্বার প্লেট লক্ষ্য করুন। ব্যাগ সবসময় ভেতরের দিকে রাখুন এবং বিশ্বস্ত কাউকে যাত্রার তথ্য শেয়ার করে রাখুন।",
+      category = TipCategory.TRANSIT,
+      sourceOrganization = "Bangladesh Police / DMP Public Commuter Advisory",
+      sourceReferenceUrl = "https://www.police.gov.bd/en/hot_line_number",
+      lastReviewed = "Reviewed 2026-11"
     ),
     SafetyTip(
       id = "tip_2",
       titleEn = "Women & Child Repression Prevention Act 2000",
       titleBn = "নারী ও শিশু নির্যাতন দমন আইন ২০০০",
-      summaryEn = "Know your legal protections and direct assistance mechanisms under Bangladesh law.",
-      summaryBn = "বাংলাদেশ আইনের অধীনে আপনার আইনি সুরক্ষা ও তাৎক্ষণিক সহায়তার অধিকার জানুন।",
-      detailsEn = "The Women and Children Repression Prevention Act sets out protections against specific forms of violence and abuse. Call ${BangladeshHotlines.LEGAL_AID} toll-free to ask the Legal Aid Department about applicable protections and legal assistance.",
-      detailsBn = "নারী ও শিশু নির্যাতন দমন আইনে নির্দিষ্ট ধরনের সহিংসতা ও নির্যাতনের বিরুদ্ধে সুরক্ষার বিধান রয়েছে। আইনি সুরক্ষা ও সহায়তার বিষয়ে জানতে আইনগত সহায়তা অধিদপ্তরের টোল-ফ্রি নম্বর ${BangladeshHotlines.LEGAL_AID_BANGLA}-তে কল করুন।",
+      summaryEn = "Know your legal protections and toll-free legal assistance (16699).",
+      summaryBn = "বাংলাদেশ আইনের অধীনে আপনার আইনি সুরক্ষা ও টোল-ফ্রি আইনি সহায়তা (১৬৬৯৯) জানুন।",
+      detailsEn = "The Women and Children Repression Prevention Act sets out protections against specific forms of violence and abuse. Call ${BangladeshHotlines.LEGAL_AID} toll-free to ask the Legal Aid Department about legal assistance and filing an FIR/GD.",
+      detailsBn = "নারী ও শিশু নির্যাতন দমন আইনে নির্দিষ্ট ধরনের সহিংসতা ও নির্যাতনের বিরুদ্ধে সুরক্ষার বিধান রয়েছে। আইনি সহায়তার বিষয়ে জানতে আইনগত সহায়তা অধিদপ্তরের টোল-ফ্রি নম্বর ${BangladeshHotlines.LEGAL_AID_BANGLA}-তে কল করুন।",
       category = TipCategory.LEGAL_RIGHTS,
-      legalActRef = "Women & Children Repression Act 2000 (Act VIII of 2000)"
+      legalActRef = "Women & Children Repression Act 2000 (Act VIII of 2000)",
+      sourceOrganization = "National Legal Aid Services Organization (NLASO), Ministry of Law",
+      sourceReferenceUrl = "https://nlaso.gov.bd/",
+      lastReviewed = "Reviewed 2026-11"
     ),
     SafetyTip(
       id = "tip_3",
       titleEn = "Cyberbullying & Social Media Harassment",
       titleBn = "সাইবার হয়রানি ও অনলাইন নিরাপত্তা",
-      summaryEn = "How to report blackmail, impersonation, or leaked photos safely.",
-      summaryBn = "ব্ল্যাকমেইল, ফেক আইডি বা ছবি ছড়ানোর বিরুদ্ধে তাৎক্ষণিক আইনি পদক্ষেপ।",
-      detailsEn = "If facing cyber harassment or blackmail, do NOT delete messages or chat logs. Take clear screenshots of profiles, URLs, and timestamps. Contact the Police Cyber Support for Women (PCSW) helpline at +8801320000888 or report directly via 999.",
-      detailsBn = "অনলাইনে হেনস্তা বা ব্ল্যাকমেইলের শিকার হলে মেসেজ বা প্রমাণ ডিলিট করবেন না। স্ক্রিনশট ও প্রোফাইল লিঙ্ক সংরক্ষণ করুন। বাংলাদেশ পুলিশের Police Cyber Support for Women (PCSW) হটলাইন ০১৩২-০০০০৮৮৮ অথবা ৯৯৯-এ যোগাযোগ করুন।",
+      summaryEn = "Preserve URLs/screenshots before blocking and contact PCSW (01320000888).",
+      summaryBn = "ব্লক করার আগে স্ক্রিনশট ও লিংক সংরক্ষণ করে PCSW (০১৩২০০০০৮৮৮)-তে যোগাযোগ করুন।",
+      detailsEn = "If facing cyber harassment or blackmail, do NOT delete messages or chat logs. Capture full screenshots with URLs and timestamps, then contact Police Cyber Support for Women (PCSW) at 01320000888 or cybersupport.women@police.gov.bd.",
+      detailsBn = "অনলাইনে হেনস্তা বা ব্ল্যাকমেইলের শিকার হলে মেসেজ ডিলিট করবেন না। স্ক্রিনশট ও প্রোফাইল লিঙ্ক সংরক্ষণ করুন এবং Police Cyber Support for Women (PCSW) হটলাইন ০১৩২-০০০০৮৮৮ অথবা ৯৯৯-এ যোগাযোগ করুন।",
       category = TipCategory.CYBER_SAFETY,
-      legalActRef = "Cyber Security Act 2023 / PCSW Direct Support"
+      legalActRef = "Police Cyber Support for Women (PCSW) Official Protocol",
+      sourceOrganization = "Bangladesh Police Cyber Support for Women (PCSW)",
+      sourceReferenceUrl = "https://www.police.gov.bd/en/hot_line_number",
+      lastReviewed = "Reviewed 2026-11"
     ),
     SafetyTip(
       id = "tip_4",
       titleEn = "Evening & Night Walking Protocols",
       titleBn = "সন্ধ্যা বা রাতের বেলা একা চলাচলের নিয়ম",
-      summaryEn = "Stay under streetlights, avoid earphones in isolated alleys.",
-      summaryBn = "আলোকিত প্রধান সড়ক ব্যবহার করুন, নির্জন গলিতে ইয়ারফোন পরিহার করুন।",
-      detailsEn = "Walk purposefully with head up and confidence. Avoid wearing noise-cancelling earphones at night. If you feel you are being followed, cross the street or enter an open commercial store or pharmacy immediately and activate RAMISA Fake Call or Safe Journey.",
-      detailsBn = "রাতের বেলা হাঁটার সময় দুই কানে হেডফোন লাগিয়ে গান শোনা থেকে বিরত থাকুন। পেছনে কেউ অনুসরণ করছে সন্দেহ হলে তাৎক্ষণিক রাস্তা পার হয়ে কোনো খোলা দোকান বা ফার্মেসিতে আশ্রয় নিন এবং অ্যাপে ফেক কল বা সেফ ট্রিপ চালু করুন।",
-      category = TipCategory.STREET_SAFETY
+      summaryEn = "Stay on illuminated main streets and move into open shops if followed.",
+      summaryBn = "আলোকিত প্রধান সড়ক ব্যবহার করুন, অনুসরণের সন্দেহ হলে খোলা দোকানে প্রবেশ করুন।",
+      detailsEn = "Keep situational awareness by avoiding noise-cancelling earphones in isolated areas. If you believe someone is following you, enter an open pharmacy or shop, open Journey Monitor or Fake Call, and contact a trusted person or 999.",
+      detailsBn = "নির্জন এলাকায় দুই কানে হেডফোন পরিহার করুন। পেছনে কেউ অনুসরণ করছে সন্দেহ হলে খোলা দোকান বা ফার্মেসিতে যান এবং বিশ্বস্ত পরিচিতি বা ৯৯৯-এ যোগাযোগ করুন।",
+      category = TipCategory.STREET_SAFETY,
+      sourceOrganization = "Bangladesh National Emergency Service (999) Safety Tips",
+      sourceReferenceUrl = "https://nhd.gov.bd/",
+      lastReviewed = "Reviewed 2026-11"
     ),
     SafetyTip(
       id = "tip_5",
       titleEn = "Medical Emergency & Immediate First Aid",
       titleBn = "জরুরি প্রাথমিক চিকিৎসা ও সহায়তা",
-      summaryEn = "Basic trauma, fainting, and emergency hospital admittance procedures.",
-      summaryBn = "অজ্ঞান হওয়া, রক্তক্ষরণ বা আঘাত পেলে দ্রুত করণীয়।",
-      detailsEn = "In case of severe panic or fainting, elevate legs, loosen tight clothing, and ensure good ventilation. Dial 999 for ambulance dispatch or visit the nearest government hospital One-Stop Crisis Centre (OCC).",
-      detailsBn = "আতঙ্ক বা অজ্ঞান হলে রোগীকে শুইয়ে পা কিছুটা উঁচুতে রাখুন এবং পর্যাপ্ত বাতাস নিশ্চিত করুন। জরুরি অ্যাম্বুলেন্সের জন্য ৯৯৯ অথবা নিকটস্থ সরকারি মেডিকেল কলেজের ওয়ান-স্টপ ক্রাইসিস সেন্টারে (OCC) যোগাযোগ করুন।",
-      category = TipCategory.FIRST_AID
+      summaryEn = "Call 999 for ambulance or visit a hospital One-Stop Crisis Centre (OCC).",
+      summaryBn = "অ্যাম্বুলেন্সের জন্য ৯৯৯ কল করুন বা সরকারি হাসপাতালের OCC-তে যান।",
+      detailsEn = "In case of injury, fainting, or assault trauma, dial 999 for emergency ambulance dispatch or seek immediate care at the nearest medical college One-Stop Crisis Centre (OCC).",
+      detailsBn = "আঘাত বা অজ্ঞান হলে জরুরি অ্যাম্বুলেন্সের জন্য ৯৯৯ অথবা নিকটস্থ সরকারি মেডিকেল কলেজের ওয়ান-স্টপ ক্রাইসিস সেন্টারে (OCC) যোগাযোগ করুন।",
+      category = TipCategory.FIRST_AID,
+      sourceOrganization = "Ministry of Women & Children Affairs (OCC) / NHSS 999",
+      sourceReferenceUrl = "https://mowca.gov.bd/",
+      lastReviewed = "Reviewed 2026-11"
     )
   )
 

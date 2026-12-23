@@ -13,6 +13,7 @@ import com.example.domain.model.CommunityMember
 import com.example.domain.model.CommunitySosAlert
 import com.example.domain.model.CommunityTopicCategory
 import com.example.domain.model.GeoLocation
+import com.example.domain.model.HazardVerificationStatus
 import com.example.domain.model.LiveShareSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -234,72 +235,9 @@ class CommunityViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
-  // --- Safe Zone Reports ---
+  // --- Time-limited Area Observations (no unverified safety scores) ---
   private fun loadDefaultAreaReports() {
-    val defaultReports = listOf(
-      AreaSafetyReport(
-        id = "dhk_du",
-        areaName = "Dhaka University Campus (Curzon & TSC)",
-        areaNameBn = "ঢাকা বিশ্ববিদ্যালয় এলাকা (কার্জন ও টিএসসি)",
-        safetyScore = 91,
-        lightingRating = 4.7f,
-        policePatrolRating = 4.8f,
-        crowdDensity = "High",
-        crowdDensityBn = "উচ্চ ভিড়",
-        totalReviews = 342,
-        lastReportedMinutesAgo = 5,
-        isCautionZone = false,
-        safetyTips = listOf("Campus security active 24/7", "Well lit paths around Rokeya & Shamsun Nahar halls"),
-        safetyTipsBn = listOf("২৪ ঘণ্টা ক্যাম্পাস সিকিউরিটি সক্রিয়", "রোকেয়া ও শামসুন্নাহার হলের আশপাশের রাস্তা ভালোভাবে আলোকিত")
-      ),
-      AreaSafetyReport(
-        id = "dhk_dhanmondi",
-        areaName = "Dhanmondi Lake & Satmasjid Road",
-        areaNameBn = "ধানমন্ডি লেক ও সাতমসজিদ রোড",
-        safetyScore = 86,
-        lightingRating = 4.5f,
-        policePatrolRating = 4.3f,
-        crowdDensity = "High",
-        crowdDensityBn = "উচ্চ ভিড়",
-        totalReviews = 512,
-        lastReportedMinutesAgo = 12,
-        isCautionZone = false,
-        safetyTips = listOf("Rabindra Sarobar has heavy police checkposts", "Main road remains active till 11 PM"),
-        safetyTipsBn = listOf("রবীন্দ্র সরোবরের কাছে পুলিশি চেকপোস্ট রয়েছে", "মূল সড়ক রাত ১১টা পর্যন্ত সচল থাকে")
-      ),
-      AreaSafetyReport(
-        id = "dhk_farmgate",
-        areaName = "Farmgate Foot Overbridge & Park Road",
-        areaNameBn = "ফার্মগেট ফুটওভারব্রিজ ও পার্ক রোড",
-        safetyScore = 58,
-        lightingRating = 2.8f,
-        policePatrolRating = 3.2f,
-        crowdDensity = "Moderate",
-        crowdDensityBn = "মাঝারি ভিড়",
-        totalReviews = 410,
-        lastReportedMinutesAgo = 8,
-        isCautionZone = true,
-        safetyTips = listOf("Avoid dim underpass late night", "Keep belongings secure near bus counters"),
-        safetyTipsBn = listOf("দেরি রাতে অন্ধকার আন্ডারপাস এড়িয়ে চলুন", "বাস কাউন্টারের পাশে ব্যাগ সাবধানে রাখুন")
-      ),
-      AreaSafetyReport(
-        id = "dhk_gulshan",
-        areaName = "Gulshan 1 & 2 Diplomatic Zone",
-        areaNameBn = "গুলশান ১ ও ২ কূটনৈতিক এলাকা",
-        safetyScore = 95,
-        lightingRating = 4.9f,
-        policePatrolRating = 5.0f,
-        crowdDensity = "Moderate",
-        crowdDensityBn = "মাঝারি ভিড়",
-        totalReviews = 278,
-        lastReportedMinutesAgo = 3,
-        isCautionZone = false,
-        safetyTips = listOf("Diplomatic police patrol active 24/7", "CCTV surveillance network covered"),
-        safetyTipsBn = listOf("কূটনৈতিক পুলিশ সার্বক্ষণিক টহল দেয়", "পুরো এলাকা সিসিটিভি ক্যামেরার আওতাভুক্ত")
-      )
-    )
-
-    _uiState.update { it.copy(areaReports = defaultReports) }
+    _uiState.update { it.copy(areaReports = emptyList()) }
   }
 
   fun setSafeZoneFilter(filter: String) {
@@ -313,32 +251,53 @@ class CommunityViewModel(application: Application) : AndroidViewModel(applicatio
   fun submitCommunityReport(
     areaName: String,
     areaNameBn: String,
-    safetyScore: Int,
-    lightingRating: Float,
+    lightingStatus: String,
     isCaution: Boolean,
-    note: String
+    note: String,
+    ttlHours: Int = 24
   ) {
+    val now = System.currentTimeMillis()
     val newReport = AreaSafetyReport(
       id = "rep_${UUID.randomUUID().toString().take(6)}",
       areaName = areaName.ifBlank { "Reported Area" },
       areaNameBn = areaNameBn.ifBlank { areaName },
       district = "Dhaka",
-      safetyScore = safetyScore,
-      lightingRating = lightingRating,
-      policePatrolRating = if (isCaution) 2.5f else 4.5f,
-      crowdDensity = if (isCaution) "Isolated" else "Moderate",
-      crowdDensityBn = if (isCaution) "নির্জন" else "মাঝারি ভিড়",
-      totalReviews = 1,
-      lastReportedMinutesAgo = 1,
+      observationSummary = note.ifBlank { if (isCaution) "Caution reported by user" else "Lighting/activity observation" },
+      lightingStatus = lightingStatus,
+      verificationStatus = HazardVerificationStatus.UNVERIFIED_REPORT,
+      confirmationsCount = 1,
+      reportedAtMillis = now,
+      expiresAtMillis = now + ttlHours.coerceIn(1, 72) * 3_600_000L,
       isCautionZone = isCaution,
-      safetyTips = if (note.isNotBlank()) listOf(note) else listOf("Community crowdsourced feedback"),
-      safetyTipsBn = if (note.isNotBlank()) listOf(note) else listOf("কমিউনিটি নাগরিকদের তথ্য")
+      safetyTips = if (note.isNotBlank()) listOf(note) else emptyList(),
+      safetyTipsBn = if (note.isNotBlank()) listOf(note) else emptyList()
     )
-    _uiState.update {
-      it.copy(
-        areaReports = listOf(newReport) + it.areaReports,
+    _uiState.update { state ->
+      val active = state.areaReports.filter { it.isActive(now) }
+      state.copy(
+        areaReports = listOf(newReport) + active,
         isReportingDialogVisible = false
       )
+    }
+  }
+
+  fun confirmCommunityReport(reportId: String) {
+    val now = System.currentTimeMillis()
+    _uiState.update { state ->
+      val updated = state.areaReports
+        .filter { it.isActive(now) }
+        .map { report ->
+          if (report.id != reportId) report
+          else {
+            val nextCount = report.confirmationsCount + 1
+            report.copy(
+              confirmationsCount = nextCount,
+              verificationStatus = if (nextCount >= 2) HazardVerificationStatus.COMMUNITY_CONFIRMED
+                else HazardVerificationStatus.UNVERIFIED_REPORT
+            )
+          }
+        }
+      state.copy(areaReports = updated)
     }
   }
 

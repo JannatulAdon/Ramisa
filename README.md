@@ -28,11 +28,13 @@ Enable email and password sign-in in Supabase Auth and set the Auth Site URL to 
 
 Guest access and on-device safety features work without Supabase. Keep your emergency PIN, contact and safety profile details up to date on each device you use because the account service handles identity and the app keeps those details on the device.
 
-## Maps and safety alerts
+## Maps, journeys, and safety tools
 
-- The street map uses [MapLibre Native](https://maplibre.org/maplibre-native/android/) and keyless [OpenFreeMap](https://openfreemap.org/quick_start/) tiles, with OpenStreetMap attribution. Offline Maps downloads selected regional street tiles. Saved map pins and example incidents do not indicate current conditions.
-- Safe Journey tracks device location and prompts for a check-in at the expected arrival time. Ride Safety shares ride details and the latest available coordinates through Android's share sheet. Both trip sessions are device-local.
-- Home, hardware previews, and Android shortcuts open SOS review. Direct SMS from the lock screen, deliberate shake detection, and low-battery ping each have an explicit switch. The check-in timer attempts SMS after a missed check-in while its screen is running.
-- Community posting and general help requests need an authenticated Supabase session and the `community_messages` table with access policies. For a fresh database, see `supabase/schema/community_messages.sql`. Review existing policies before migrating an existing table. Offline posts stay in the current session. Volunteer matching and Bluetooth mesh are on-device previews.
+- The street map uses [MapLibre Native](https://maplibre.org/maplibre-native/android/) and keyless [OpenFreeMap](https://openfreemap.org/quick_start/) tiles, with OpenStreetMap attribution. **Safety map & safe places** combines time-limited hazard reports (6h–72h auto-expiry, corroborated at 2+ reports, with no speculative danger scores or heatmaps), Safe Places, and Offline Maps.
+- **Journey & ride monitor** merges trip tracking, optional vehicle/driver logging, Android share-sheet coordinates, and arrival check-ins into one device-local workflow.
+- **RamisaSafetyEngine** centralizes deterministic on-device intelligence (YAMNet acoustic triage, unified CyberGuard threat triage across phishing/blackmail/impersonation/cyberbullying, and non-blocking SOS incident classification & summary). AI never delays or autonomously dispatches SOS.
+- **Reviewed guides & first aid** serves static, source-attributed guidance rather than unrestricted AI-generated instructions.
+- Home, hardware previews, and Android shortcuts open SOS review. Direct SMS from the lock screen, deliberate shake detection, expiry-timer SMS, and low-battery ping each require explicit opt-in switches.
+- Community posting and general help requests need an authenticated Supabase session and the `community_messages` table with access policies. For a fresh database, see `supabase/schema/community_messages.sql`. Review existing policies before migrating an existing table. Offline posts stay in the current session, and area observations expire automatically without predictive safety scores.
 
-To verify the Android build, run `gradlew.bat :app:testDebugUnitTest` and `gradlew.bat :app:connectedDebugAndroidTest` with a disposable emulator. The navigation smoke test opens all 24 tools from the guest account and checks that opening SOS review leaves the SMS ledger unchanged.
+To verify the Android build, run `gradlew.bat :app:testDebugUnitTest`, `gradlew.bat :app:assembleDebug`, and `gradlew.bat :app:connectedDebugAndroidTest` with a disposable emulator. The navigation smoke test opens the consolidated tools from the guest account and checks that opening SOS review leaves the SMS ledger unchanged.

@@ -42,8 +42,6 @@ import com.example.features.guide.SafetyGuideScreen
 import com.example.features.guide.SafetyGuideViewModel
 import com.example.features.history.HistoryScreen
 import com.example.features.battery.BatteryPingScreen
-import com.example.features.map.OfflineMapsScreen
-import com.example.features.map.OfflineMapsViewModel
 import com.example.features.battery.BatteryPingViewModel
 import com.example.features.history.HistoryViewModel
 import com.example.features.home.HomeScreen
@@ -58,30 +56,18 @@ import com.example.features.stealth.StealthModeScreen
 import com.example.features.stealth.StealthModeViewModel
 import com.example.features.siren.SirenStrobeScreen
 import com.example.features.siren.SirenStrobeViewModel
-import com.example.features.ridesafety.RideSafetyScreen
-import com.example.features.ridesafety.RideSafetyViewModel
-import com.example.features.defense.SelfDefenseScreen
-import com.example.features.defense.SelfDefenseViewModel
 import com.example.features.cyber.CyberCrimeSupportScreen
 import com.example.features.cyber.CyberCrimeViewModel
-import com.example.features.wellness.WellnessCounselingScreen
-import com.example.features.wellness.WellnessViewModel
-import com.example.features.volunteer.VolunteerEscortScreen
-import com.example.features.volunteer.VolunteerEscortViewModel
 import com.example.features.legalaid.LegalAidScreen
 import com.example.features.legalaid.LegalAidViewModel
 import com.example.features.timer.SafetyTimerScreen
 import com.example.features.timer.SafetyTimerViewModel
-import com.example.features.firstaid.FirstAidScreen
-import com.example.features.firstaid.FirstAidViewModel
 import com.example.features.lockscreen.LockScreenSosScreen
 import com.example.features.lockscreen.LockScreenSosViewModel
 import com.example.features.map.DangerMapScreen
 import com.example.features.map.DangerMapViewModel
 import com.example.features.journey.JourneyViewModel
 import com.example.features.journey.SafeJourneyScreen
-import com.example.features.places.SafePlacesScreen
-import com.example.features.places.SafePlacesViewModel
 import com.example.features.profile.ProfileScreen
 import com.example.features.profile.ProfileViewModel
 import com.example.features.settings.SettingsScreen
@@ -192,8 +178,11 @@ fun RamisaNavGraph(
           onNavigateToCommunitySafety = { navController.navigate(Screen.CommunitySafety.route) },
           onNavigateToHardwareTrigger = { navController.navigate(Screen.HardwareTrigger.route) },
           onNavigateToSafetyTimer = { navController.navigate(Screen.SafetyTimer.route) },
-          onNavigateToSafePlaces = { navController.navigate(Screen.SafePlaces.route) },
+          onNavigateToSafePlaces = { navController.navigate(Screen.DangerMap.route) },
           onNavigateToDangerMap = { navController.navigate(Screen.DangerMap.route) },
+          onNavigateToGuides = { navController.navigate(Screen.SafetyGuide.route) },
+          onNavigateToThreatGuard = { navController.navigate(Screen.ThreatGuard.route) },
+          onNavigateToCyberGuard = { navController.navigate(Screen.CyberCrimeSupport.route) },
           onNavigateToTools = { navigateToPrimary(Screen.ToolsHub) },
           onTriggerSos = { navController.navigate(Screen.Emergency.route) }
         )
@@ -300,14 +289,6 @@ fun RamisaNavGraph(
       }
 
 
-      // 11. Safe Places Radar
-      composable(Screen.SafePlaces.route) {
-        SafePlacesScreen(
-          viewModel = androidx.lifecycle.viewmodel.compose.viewModel<SafePlacesViewModel>(),
-          onNavigateBack = { navController.popBackStack() }
-        )
-      }
-
       // 12. Fake Escape Call
       composable(Screen.FakeCall.route) {
         FakeCallScreen(
@@ -393,54 +374,13 @@ fun RamisaNavGraph(
         )
       }
 
-      // 21. Rickshaw & Ride Safety
-      composable(Screen.RideSafety.route) {
-        RideSafetyScreen(
-          viewModel = androidx.lifecycle.viewmodel.compose.viewModel<RideSafetyViewModel>(),
-          onNavigateBack = { navController.popBackStack() },
-          onTriggerSos = {
-            navController.navigate(Screen.Emergency.route)
-          }
-        )
-      }
 
 
-
-      // 23. Practical Self Defense Techniques
-      composable(Screen.SelfDefense.route) {
-        SelfDefenseScreen(
-          viewModel = androidx.lifecycle.viewmodel.compose.viewModel<SelfDefenseViewModel>(),
-          onNavigateBack = { navController.popBackStack() },
-          onTriggerSos = {
-            navController.navigate(Screen.Emergency.route)
-          }
-        )
-      }
-
-      // 24. Cyber Harassment & PCSW Support
+      // 24. CyberGuard Threat Analysis & Support
       composable(Screen.CyberCrimeSupport.route) {
         CyberCrimeSupportScreen(
           viewModel = androidx.lifecycle.viewmodel.compose.viewModel<CyberCrimeViewModel>(),
           onNavigateBack = { navController.popBackStack() }
-        )
-      }
-
-      // 25. Trauma Recovery & Counseling
-      composable(Screen.WellnessCounseling.route) {
-        WellnessCounselingScreen(
-          viewModel = androidx.lifecycle.viewmodel.compose.viewModel<WellnessViewModel>(),
-          onNavigateBack = { navController.popBackStack() }
-        )
-      }
-
-      // 26. Volunteer Peer Escort Network
-      composable(Screen.VolunteerEscort.route) {
-        VolunteerEscortScreen(
-          viewModel = androidx.lifecycle.viewmodel.compose.viewModel<VolunteerEscortViewModel>(),
-          onNavigateBack = { navController.popBackStack() },
-          onTriggerSos = {
-            navController.navigate(Screen.Emergency.route)
-          }
         )
       }
 
@@ -452,30 +392,23 @@ fun RamisaNavGraph(
         )
       }
 
-      // 28. Safety Check-in Timer (Dead Man's Switch)
+      // 28. Safety Check-in Timer (Opt-in SMS on expiry)
       composable(Screen.SafetyTimer.route) {
+        val timerViewModel = androidx.lifecycle.viewmodel.compose.viewModel<SafetyTimerViewModel>()
         SafetyTimerScreen(
-          viewModel = androidx.lifecycle.viewmodel.compose.viewModel<SafetyTimerViewModel>(),
+          viewModel = timerViewModel,
           onNavigateBack = { navController.popBackStack() },
           onTriggerSos = {
-            emergencyViewModel.triggerSos(
-              triggerType = com.example.domain.model.TriggerType.SAFETY_CHECK_TIMEOUT,
-              note = "Safety check-in timer expired."
-            )
+            if (timerViewModel.uiState.value.autoSendSmsOnExpiry) {
+              emergencyViewModel.triggerSos(
+                triggerType = com.example.domain.model.TriggerType.SAFETY_CHECK_TIMEOUT,
+                note = "Safety check-in timer expired."
+              )
+            }
             navController.navigate(Screen.Emergency.route)
           }
         )
       }
-
-      // 29. Offline First Aid & Triage Guide
-      composable(Screen.FirstAid.route) {
-        FirstAidScreen(
-          viewModel = androidx.lifecycle.viewmodel.compose.viewModel<FirstAidViewModel>(),
-          onNavigateBack = { navController.popBackStack() }
-        )
-      }
-
-
 
       // 31. Lock Screen & Offline SOS Guard
       composable(Screen.LockScreenSos.route) {
@@ -489,7 +422,7 @@ fun RamisaNavGraph(
         )
       }
 
-      // 32. Danger & Sexual Harassment Incident Heatmap
+      // 32. Unified Safety Map, Safe Places & Offline Maps Hub
       composable(Screen.DangerMap.route) {
         DangerMapScreen(
           viewModel = androidx.lifecycle.viewmodel.compose.viewModel<DangerMapViewModel>(),
@@ -504,13 +437,6 @@ fun RamisaNavGraph(
       composable(Screen.BatteryPing.route) {
         BatteryPingScreen(
           viewModel = androidx.lifecycle.viewmodel.compose.viewModel<BatteryPingViewModel>(),
-          onNavigateBack = { navController.popBackStack() }
-        )
-      }
-      // 35. Offline Maps
-      composable(Screen.OfflineMaps.route) {
-        OfflineMapsScreen(
-          viewModel = androidx.lifecycle.viewmodel.compose.viewModel<OfflineMapsViewModel>(),
           onNavigateBack = { navController.popBackStack() }
         )
       }

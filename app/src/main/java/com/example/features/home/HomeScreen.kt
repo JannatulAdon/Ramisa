@@ -27,18 +27,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.HelpOutline
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhoneCallback
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -69,19 +70,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
-import com.example.core.community.CommunityManager
 import com.example.core.location.EmergencyLocationManager
 import com.example.core.utils.BangladeshHotlines
 import com.example.data.repository.AppSessionManager
-import com.example.ui.components.SafetyActionRow
 import com.example.ui.components.RamisaGuideSheet
+import com.example.ui.components.SafetyActionRow
 
+/**
+ * Focused Guardian Dashboard prioritizing the 4 core actions:
+ * 1. SOS Emergency Assistance & Trusted Contacts
+ * 2. Safety Check-in
+ * 3. Journey & Ride Monitoring
+ * 4. Emergency Assistance (Map/Places, Guides/First Aid, Sound Monitor, CyberGuard)
+ */
 @Composable
 fun HomeScreen(
   viewModel: HomeViewModel,
   onNavigateToSafeJourney: () -> Unit,
   onNavigateToContacts: () -> Unit,
-  onNavigateToHistory: () -> Unit,
+  onNavigateToHistory: () -> Unit = {},
   onTriggerSos: () -> Unit,
   onNavigateToProfile: () -> Unit = {},
   onNavigateToFakeCall: () -> Unit = {},
@@ -90,13 +97,14 @@ fun HomeScreen(
   onNavigateToSafetyTimer: () -> Unit = {},
   onNavigateToSafePlaces: () -> Unit = {},
   onNavigateToDangerMap: () -> Unit = {},
+  onNavigateToGuides: () -> Unit = {},
+  onNavigateToThreatGuard: () -> Unit = {},
+  onNavigateToCyberGuard: () -> Unit = {},
   onNavigateToTools: () -> Unit = {},
   modifier: Modifier = Modifier
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val isBangla by AppSessionManager.isBanglaLanguage.collectAsStateWithLifecycle()
-  val activeAlerts by CommunityManager.activeSosAlerts.collectAsStateWithLifecycle()
-  val latestAlert = activeAlerts.firstOrNull { it.status != "RESOLVED" }
   val context = LocalContext.current
   val preferences = remember(context) {
     context.applicationContext.getSharedPreferences("ramisa_guide", android.content.Context.MODE_PRIVATE)
@@ -121,160 +129,11 @@ fun HomeScreen(
         ContactsReadiness(state, isBangla, onNavigateToContacts)
         EmergencyPanel(isBangla, onTriggerSos)
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-          ) {
-            Text(
-              text = if (isBangla) "দ্রুত ব্যবহার" else "Quick actions",
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.SemiBold,
-              modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = onNavigateToTools, modifier = Modifier.testTag("btn_all_tools")) {
-              Text(if (isBangla) "সব টুল" else "All tools")
-              Icon(
-                Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                modifier = Modifier.padding(start = 6.dp).size(16.dp)
-              )
-            }
-          }
-          Row(
-            modifier = Modifier.height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-          ) {
-            SafetyShortcut(
-              title = if (isBangla) "নিরাপদ যাত্রা" else "Safe journey",
-              icon = Icons.Default.DirectionsWalk,
-              onClick = onNavigateToSafeJourney,
-              modifier = Modifier.weight(1f).testTag("btn_safe_journey")
-            )
-            SafetyShortcut(
-              title = if (isBangla) "ফেক কল" else "Fake call",
-              icon = Icons.Default.PhoneCallback,
-              onClick = onNavigateToFakeCall,
-              modifier = Modifier.weight(1f).testTag("btn_fake_call")
-            )
-          }
-          Row(
-            modifier = Modifier.height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-          ) {
-            SafetyShortcut(
-              title = if (isBangla) "চেক-ইন টাইমার" else "Check-in timer",
-              icon = Icons.Default.Timer,
-              onClick = onNavigateToSafetyTimer,
-              modifier = Modifier.weight(1f).testTag("btn_safety_timer")
-            )
-            SafetyShortcut(
-              title = if (isBangla) "সহায়তার স্থান" else "Safe places",
-              icon = Icons.Default.Place,
-              onClick = onNavigateToSafePlaces,
-              modifier = Modifier.weight(1f).testTag("btn_safe_places")
-            )
-          }
-        }
-
-        if (!guideComplete) {
-          SafetyActionRow(
-            title = if (isBangla) "RAMISA ব্যবহার শিখুন" else "Learn the safety basics",
-            icon = Icons.Default.HelpOutline,
-            onClick = { showGuide = true },
-            modifier = Modifier.testTag("btn_guide_teaser")
-          )
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text(
-            text = if (isBangla) "নিরাপত্তার অবস্থা" else "Safety status",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-          )
-          Surface(
-            modifier = Modifier.fillMaxWidth().testTag("safety_status_card"),
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-          ) {
-            Column {
-              Row(
-                modifier = Modifier.fillMaxWidth().testTag("card_live_gps_telemetry"),
-                verticalAlignment = Alignment.CenterVertically
-              ) {
-                val locationSubtitle = when {
-                  state.isRefreshingLocation -> if (isBangla) "অবস্থান খোঁজা হচ্ছে…" else "Requesting device location…"
-                  !EmergencyLocationManager.hasLocationPermission(context) ->
-                    if (isBangla) "অবস্থানের অনুমতি দিন" else "Allow location access to get a fix"
-                  !state.isGpsHardwareEnabled -> if (isBangla) "ডিভাইসের অবস্থান বন্ধ" else "Device location is off"
-                  else -> state.currentLocation?.description()
-                    ?: if (isBangla) "এখনও অবস্থান পাওয়া যায়নি" else "Waiting for a device location fix"
-                }
-                SafetyActionRow(
-                  title = if (isBangla) "নিরাপত্তা মানচিত্র" else "Safety map",
-                  subtitle = locationSubtitle,
-                  icon = Icons.Default.Place,
-                  onClick = onNavigateToDangerMap,
-                  modifier = Modifier.weight(1f).testTag("card_danger_map"),
-                  iconColor = if (state.isLocationReady) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                  showArrow = false
-                )
-                IconButton(
-                  onClick = {
-                    if (EmergencyLocationManager.hasLocationPermission(context)) {
-                      viewModel.refreshLocation(context)
-                    } else {
-                      locationPermission.launch(
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                      )
-                    }
-                  },
-                  enabled = !state.isRefreshingLocation,
-                  modifier = Modifier.padding(end = 8.dp).testTag("btn_refresh_gps")
-                ) {
-                  Icon(
-                    Icons.Default.Refresh,
-                    contentDescription = if (isBangla) "অবস্থান আবার খুঁজুন" else "Refresh device location"
-                  )
-                }
-              }
-              HorizontalDivider()
-              SafetyActionRow(
-                title = if (isBangla) "ডিভাইস শর্টকাট" else "Device shortcuts",
-                subtitle = if (isBangla) "ফোন ঝাঁকানো ও বাটনের শর্টকাট" else "Shake and button settings",
-                icon = Icons.Default.Sensors,
-                onClick = onNavigateToHardwareTrigger
-              )
-              HorizontalDivider()
-              SafetyActionRow(
-                title = if (isBangla) "কমিউনিটি নিরাপত্তা" else "Community safety",
-                subtitle = latestAlert?.let { "${it.triggerTypeLabel} · ${it.locationName}" }
-                  ?: if (isBangla) "ফোরাম ও এলাকার রিপোর্ট" else "Forum and area reports",
-                icon = if (latestAlert == null) Icons.Default.Group else Icons.Default.Warning,
-                iconColor = if (latestAlert == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                onClick = onNavigateToCommunitySafety,
-                modifier = Modifier.testTag("card_community_network_home")
-              )
-              HorizontalDivider()
-              SafetyActionRow(
-                title = if (isBangla) "ঘটনার ইতিহাস" else "Incident history",
-                icon = Icons.Default.History,
-                onClick = onNavigateToHistory
-              )
-            }
-          }
-        }
-
+        // Priority 1B: Direct Emergency Hotlines
         Column(
           modifier = Modifier.fillMaxWidth().testTag("hotline_info_bar"),
           verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-          Text(
-            text = if (isBangla) "বাংলাদেশের হটলাইন" else "Bangladesh hotlines",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-          )
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val hotlines = listOf(
               BangladeshHotlines.EMERGENCY to if (isBangla) "জরুরি সেবা" else "Emergency",
@@ -302,6 +161,201 @@ fun HomeScreen(
               }
             }
           }
+        }
+
+        // Priority 2 & 3: Safety Check-ins & Journey Monitoring
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+          ) {
+            Text(
+              text = if (isBangla) "যাত্রা ও চেক-ইন" else "Safety checks & journeys",
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.SemiBold,
+              modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onNavigateToTools, modifier = Modifier.testTag("btn_all_tools")) {
+              Text(if (isBangla) "সব টুল" else "All tools")
+              Icon(
+                Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.padding(start = 6.dp).size(16.dp)
+              )
+            }
+          }
+
+          state.activeJourneyLabel?.let { trip ->
+            Surface(
+              onClick = onNavigateToSafeJourney,
+              modifier = Modifier.fillMaxWidth().testTag("banner_active_journey_home"),
+              shape = RoundedCornerShape(16.dp),
+              color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+              Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+              ) {
+                Icon(Icons.Default.DirectionsWalk, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = if (isBangla) "সক্রিয় যাত্রা মনিটর" else "Active journey monitor",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                  )
+                  Text(trip, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(if (isBangla) "খুলুন" else "Open", style = MaterialTheme.typography.labelLarge)
+              }
+            }
+          }
+
+          Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+          ) {
+            SafetyShortcut(
+              title = if (isBangla) "যাত্রা ও রাইড" else "Journey & ride",
+              subtitle = if (isBangla) "ট্রিপ ও গাড়ির তথ্য" else "Trip & vehicle monitor",
+              icon = Icons.Default.DirectionsWalk,
+              onClick = onNavigateToSafeJourney,
+              modifier = Modifier.weight(1f).testTag("btn_safe_journey")
+            )
+            SafetyShortcut(
+              title = if (isBangla) "চেক-ইন টাইমার" else "Check-in timer",
+              subtitle = state.lastSafetyCheckTime,
+              icon = Icons.Default.Timer,
+              onClick = onNavigateToSafetyTimer,
+              modifier = Modifier.weight(1f).testTag("btn_safety_timer")
+            )
+          }
+
+          Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+          ) {
+            SafetyShortcut(
+              title = if (isBangla) "আমি নিরাপদ" else "Quick check-in",
+              subtitle = if (isBangla) "অবস্থা আপডেট করুন" else "Log safe status",
+              icon = Icons.Default.CheckCircle,
+              onClick = {
+                viewModel.triggerQuickCheck()
+                Toast.makeText(
+                  context,
+                  if (isBangla) "নিরাপদ চেক-ইন সংরক্ষিত" else "Safety check-in recorded",
+                  Toast.LENGTH_SHORT
+                ).show()
+              },
+              modifier = Modifier.weight(1f).testTag("btn_quick_safety_check")
+            )
+            SafetyShortcut(
+              title = if (isBangla) "ফেক কল" else "Fake call",
+              subtitle = if (isBangla) "দ্রুত অজুহাত" else "Simulated call",
+              icon = Icons.Default.PhoneCallback,
+              onClick = onNavigateToFakeCall,
+              modifier = Modifier.weight(1f).testTag("btn_fake_call")
+            )
+          }
+        }
+
+        // Priority 4: Emergency Assistance & Protection
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(
+            text = if (isBangla) "জরুরি সহায়তা" else "Emergency assistance",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+          )
+          Surface(
+            modifier = Modifier.fillMaxWidth().testTag("safety_status_card"),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+          ) {
+            Column {
+              Row(
+                modifier = Modifier.fillMaxWidth().testTag("card_live_gps_telemetry"),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                val locationSubtitle = when {
+                  state.isRefreshingLocation -> if (isBangla) "অবস্থান খোঁজা হচ্ছে…" else "Requesting device location…"
+                  !EmergencyLocationManager.hasLocationPermission(context) ->
+                    if (isBangla) "অবস্থানের অনুমতি দিন" else "Allow location access to get a fix"
+                  !state.isGpsHardwareEnabled -> if (isBangla) "ডিভাইসের অবস্থান বন্ধ" else "Device location is off"
+                  else -> state.currentLocation?.description()
+                    ?: if (isBangla) "এখনও অবস্থান পাওয়া যায়নি" else "Hazard map, safe places & offline areas"
+                }
+                SafetyActionRow(
+                  title = if (isBangla) "মানচিত্র ও নিরাপদ স্থান" else "Safety map & places",
+                  subtitle = locationSubtitle,
+                  icon = Icons.Default.Map,
+                  onClick = onNavigateToDangerMap,
+                  modifier = Modifier.weight(1f).testTag("card_danger_map"),
+                  iconColor = if (state.isLocationReady) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                  showArrow = false
+                )
+                IconButton(
+                  onClick = {
+                    if (EmergencyLocationManager.hasLocationPermission(context)) {
+                      viewModel.refreshLocation(context)
+                    } else {
+                      locationPermission.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                      )
+                    }
+                  },
+                  enabled = !state.isRefreshingLocation,
+                  modifier = Modifier.padding(end = 8.dp).testTag("btn_refresh_gps")
+                ) {
+                  Icon(
+                    Icons.Default.Refresh,
+                    contentDescription = if (isBangla) "অবস্থান আবার খুঁজুন" else "Refresh device location"
+                  )
+                }
+              }
+              HorizontalDivider()
+              SafetyActionRow(
+                title = if (isBangla) "পর্যালোচিত নির্দেশিকা ও চিকিৎসা" else "Reviewed guides & first aid",
+                subtitle = if (isBangla) "বিশ্বস্ত উৎসের নিরাপত্তা ও প্রাথমিক চিকিৎসা" else "Rights, first aid, defense & helplines",
+                icon = Icons.Default.LocalHospital,
+                onClick = onNavigateToGuides,
+                modifier = Modifier.testTag("card_guides_home")
+              )
+              HorizontalDivider()
+              SafetyActionRow(
+                title = if (isBangla) "সাইবারগার্ড বিশ্লেষণ" else "CyberGuard threat triage",
+                subtitle = if (isBangla) "ফিশিং, ব্ল্যাকমেইল, ফেক আইডি ও হয়রানি" else "Phishing, blackmail, fake ID & bullying",
+                icon = Icons.Default.Security,
+                onClick = onNavigateToCyberGuard,
+                modifier = Modifier.testTag("card_cyber_home")
+              )
+              HorizontalDivider()
+              SafetyActionRow(
+                title = if (isBangla) "শব্দ পর্যবেক্ষণ (অপ্ট-ইন)" else "Sound monitor (opt-in)",
+                subtitle = if (isBangla) "ডিভাইসেই অডিও বিশ্লেষণ" else "On-device YAMNet scream candidate monitor",
+                icon = Icons.Default.Sensors,
+                onClick = onNavigateToThreatGuard,
+                modifier = Modifier.testTag("card_sound_monitor_home")
+              )
+              HorizontalDivider()
+              SafetyActionRow(
+                title = if (isBangla) "কমিউনিটি নিরাপত্তা" else "Community safety",
+                subtitle = if (isBangla) "ফোরাম ও এলাকার পর্যবেক্ষণ" else "Discussions & area observations",
+                icon = Icons.Default.Group,
+                onClick = onNavigateToCommunitySafety,
+                modifier = Modifier.testTag("card_community_network_home")
+              )
+            }
+          }
+        }
+
+        if (!guideComplete) {
+          SafetyActionRow(
+            title = if (isBangla) "RAMISA ব্যবহার শিখুন" else "Learn the safety basics",
+            icon = Icons.Default.HelpOutline,
+            onClick = { showGuide = true },
+            modifier = Modifier.testTag("btn_guide_teaser")
+          )
         }
       }
     }
@@ -398,32 +452,38 @@ private fun EmergencyPanel(isBangla: Boolean, onTriggerSos: () -> Unit) {
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {
-      Button(
-        onClick = onTriggerSos,
-        modifier = Modifier.sizeIn(minWidth = 164.dp, minHeight = 164.dp).testTag("sos_button"),
-        colors = ButtonDefaults.buttonColors(
-          containerColor = MaterialTheme.colorScheme.error,
-          contentColor = MaterialTheme.colorScheme.onError
-        ),
-        shape = CircleShape,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)
-      ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(26.dp))
-          Text("SOS", fontSize = 40.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        }
+    Button(
+      onClick = onTriggerSos,
+      modifier = Modifier.sizeIn(minWidth = 164.dp, minHeight = 164.dp).testTag("sos_button"),
+      colors = ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.error,
+        contentColor = MaterialTheme.colorScheme.onError
+      ),
+      shape = CircleShape,
+      contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)
+    ) {
+      Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(26.dp))
+        Text("SOS", fontSize = 40.sp, fontWeight = FontWeight.Medium, maxLines = 1)
       }
-      Text(
-        if (isBangla) "SMS ও কলের বিকল্প দেখুন" else "Review SMS and call options",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center
-      )
+    }
+    Text(
+      if (isBangla) "SMS ও কলের বিকল্প দেখুন" else "Immediate manual SOS & call options",
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center
+    )
   }
 }
 
 @Composable
-private fun SafetyShortcut(title: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier) {
+private fun SafetyShortcut(
+  title: String,
+  subtitle: String,
+  icon: ImageVector,
+  onClick: () -> Unit,
+  modifier: Modifier
+) {
   Surface(
     onClick = onClick,
     modifier = modifier.heightIn(min = 92.dp).fillMaxHeight(),
@@ -432,10 +492,11 @@ private fun SafetyShortcut(title: String, icon: ImageVector, onClick: () -> Unit
   ) {
     Column(
       modifier = Modifier.padding(12.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp)
+      verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
       Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
       Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+      Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }

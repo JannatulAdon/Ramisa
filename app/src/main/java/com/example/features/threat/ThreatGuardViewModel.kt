@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
+import com.example.core.ai.RamisaSafetyEngine
 import com.example.core.audio.AcousticAlertGate
 import com.example.core.audio.AcousticWindow
 import com.example.core.audio.PcmWaveReader
@@ -39,6 +40,7 @@ data class ThreatGuardUiState(
   val confirmationSecondsRemaining: Int = 0,
   val inferenceTimeMs: Long? = null,
   val statusMessage: String = "Monitoring is off. Audio stays on this device.",
+  val methodologyNote: String = "On-device YAMNet Screaming class gate (threshold=0.65, consecutive windows=2, live mic only).",
   val errorMessage: String? = null
 )
 
@@ -126,22 +128,30 @@ class ThreatGuardViewModel(application: Application) : AndroidViewModel(applicat
   internal fun acceptWindow(frame: AcousticWindow) {
     val isLive = frame.source == AudioInputSource.LIVE_MICROPHONE
     if (isLive && !_uiState.value.isMonitoring) return
-    val possibleScream = frame.screamScore >= 0.65f
+    val repeated = if (_uiState.value.isAutoSosEnabled) gate.observe(frame.screamScore, frame.timestampMs, frame.source)
+      else { gate.resetSequence(); false }
+    val triage = RamisaSafetyEngine.evaluateAcousticSignal(
+      screamScore = frame.screamScore,
+      source = frame.source,
+      gateTriggered = repeated
+    )
     val result = ThreatAnalysisResult(
-      threatLevel = if (possibleScream) ThreatLevel.HIGH else ThreatLevel.LOW,
+      threatLevel = if (triage.isCandidateAlert) ThreatLevel.HIGH else ThreatLevel.LOW,
       screamModelScore = frame.screamScore,
       rmsDbfs = frame.rmsDbfs,
       categories = frame.categories.take(5),
       source = frame.source,
-      recommendedAction = if (possibleScream) "Possible scream detected. An acoustic prediction cannot establish whether someone is in danger."
-        else "No repeated scream candidate detected. This does not establish that your surroundings are safe."
+      recommendedAction = triage.explanation
     )
     _uiState.update {
-      it.copy(analysisResult = result, audioSamplePoints = frame.waveform, inferenceTimeMs = frame.inferenceTimeMs)
+      it.copy(
+        analysisResult = result,
+        audioSamplePoints = frame.waveform,
+        inferenceTimeMs = frame.inferenceTimeMs,
+        methodologyNote = triage.methodology
+      )
     }
-    val repeated = if (_uiState.value.isAutoSosEnabled) gate.observe(frame.screamScore, frame.timestampMs, frame.source)
-      else { gate.resetSequence(); false }
-    if (repeated && _uiState.value.isAutoSosEnabled && _uiState.value.pendingConfirmationSource == null) {
+    if (triage.shouldOfferPrompt && _uiState.value.isAutoSosEnabled && _uiState.value.pendingConfirmationSource == null) {
       showConfirmation(AudioInputSource.LIVE_MICROPHONE)
     }
   }

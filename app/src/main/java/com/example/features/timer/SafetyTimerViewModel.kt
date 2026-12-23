@@ -17,6 +17,7 @@ data class SafetyTimerUiState(
   val activityReason: String = "Walking alone through quiet road",
   val totalDurationSeconds: Int = 900, // 15 minutes default
   val remainingSeconds: Int = 900,
+  val autoSendSmsOnExpiry: Boolean = false,
   val isTriggeredDueToTimeout: Boolean = false,
   val pinInput: String = "",
   val feedbackMessage: String? = null
@@ -37,6 +38,10 @@ class SafetyTimerViewModel : ViewModel() {
   fun setDurationMinutes(minutes: Int) {
     val seconds = minutes * 60
     _uiState.update { it.copy(totalDurationSeconds = seconds, remainingSeconds = seconds) }
+  }
+
+  fun setAutoSendSmsOnExpiry(enabled: Boolean) {
+    _uiState.update { it.copy(autoSendSmsOnExpiry = enabled) }
   }
 
   fun startSafetyTimer(onTimeoutSosTrigger: () -> Unit) {
@@ -60,11 +65,13 @@ class SafetyTimerViewModel : ViewModel() {
       }
 
       if (_uiState.value.isTimerActive && _uiState.value.remainingSeconds <= 0) {
+        val autoSms = _uiState.value.autoSendSmsOnExpiry
         _uiState.update {
           it.copy(
             isTimerActive = false,
             isTriggeredDueToTimeout = true,
-            feedbackMessage = "Check-in expired. Check the Emergency screen for SMS status."
+            feedbackMessage = if (autoSms) "Check-in expired. Opening Emergency screen with authorized check-in SMS."
+              else "Check-in expired. Opening SOS review — no SMS sent automatically."
           )
         }
         onTimeoutSosTrigger()

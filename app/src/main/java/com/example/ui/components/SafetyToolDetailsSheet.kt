@@ -89,8 +89,8 @@ fun SafetyToolDetailsSheet(
 
 private val toolDetails = mapOf(
   Screen.SafeJourney to (
-    "Enter the starting point, destination and expected travel time. The journey and check-in run on this device while its screen is open." to
-      "শুরুর স্থান, গন্তব্য ও যাত্রার সময় লিখুন। এই স্ক্রিন খোলা থাকলে এই ডিভাইসে যাত্রা ও চেক-ইন চলে।"
+    "Enter your route, optional vehicle/rickshaw plate and expected time. Share details via Android share sheet and check in on arrival." to
+      "রুট, গাড়ি বা রিকশার নম্বর ও সময় লিখুন। অ্যান্ড্রয়েড শেয়ার থেকে তথ্য পাঠান ও পৌঁছে চেক-ইন করুন।"
   ),
   Screen.FakeCall to (
     "Choose a caller and a delay. This simulates an incoming call on your phone and may ring or vibrate." to
@@ -99,10 +99,6 @@ private val toolDetails = mapOf(
   Screen.SafetyTimer to (
     "Set a deadline and keep the timer screen open. A missed check-in attempts to send SMS to eligible contacts when SMS access and cellular service are available." to
       "সময় ঠিক করে টাইমার স্ক্রিন খোলা রাখুন। চেক-ইন মিস হলে, অনুমতি ও মোবাইল সেবা থাকলে যোগ্য পরিচিতিদের SMS পাঠানোর চেষ্টা হবে।"
-  ),
-  Screen.RideSafety to (
-    "Enter the vehicle and trip details you want to share. Choose where to send them using the Android share menu." to
-      "গাড়ি ও যাত্রার যে তথ্য জানাতে চান তা লিখুন। অ্যান্ড্রয়েডের শেয়ার মেনুতে প্রাপক বেছে নিন।"
   ),
   Screen.EmergencyContacts to (
     "Check each number and choose SMS and call options. A saved contact is eligible for SOS SMS only if SMS is enabled and the number is usable." to
@@ -136,49 +132,25 @@ private val toolDetails = mapOf(
     "Preview the alert before enabling it. Live SMS needs eligible contacts, SMS permission and cellular service. Location is included when available." to
       "চালুর আগে অ্যালার্টের নমুনা দেখুন। SMS-এর জন্য যোগ্য পরিচিতি, অনুমতি ও মোবাইল সেবা দরকার। অবস্থান পাওয়া গেলে তা যোগ হবে।"
   ),
-  Screen.SafePlaces to (
-    "Call ahead or check local information before relying on a place’s hours, access or services." to
-      "কোনো স্থানের সময়, প্রবেশাধিকার ও সেবা ব্যবহারের আগে ফোন করে বা স্থানীয় তথ্য থেকে যাচাই করুন।"
-  ),
   Screen.DangerMap to (
-    "Street tiles come from OpenStreetMap. Example entries and reports are not current safety assessments." to
-      "রাস্তার মানচিত্র OpenStreetMap থেকে আসে। নমুনা ও রিপোর্ট কোনো স্থানের বর্তমান নিরাপত্তা নিশ্চিত করে না।"
-  ),
-  Screen.OfflineMaps to (
-    "Download an area before leaving internet coverage. Saved tiles help with navigation. New reports and map updates require a connection." to
-      "ইন্টারনেট ছাড়ার আগে এলাকার মানচিত্র ডাউনলোড করুন। নতুন রিপোর্ট বা মানচিত্র আপডেট পেতে ইন্টারনেট দরকার।"
+    "Street tiles come from OpenStreetMap. Hazard reports are time-limited, Safe Places lists emergency desks, and Offline Maps downloads regional tiles." to
+      "রাস্তার মানচিত্র OpenStreetMap থেকে আসে। রিপোর্ট সময়সীমাবদ্ধ, নিরাপদ স্থানে জরুরি ডেস্ক রয়েছে এবং অফলাইন মানচিত্র সংরক্ষণ করা যায়।"
   ),
   Screen.CommunitySafety to (
     "Posting to the shared community needs a signed-in account and a connection. Reports can be unverified, so avoid including identifying details." to
       "কমিউনিটিতে পোস্ট করতে সাইন-ইন ও ইন্টারনেট দরকার। রিপোর্ট যাচাই নাও হতে পারে, তাই ব্যক্তিগত পরিচয় দেবেন না।"
   ),
-  Screen.VolunteerEscort to (
-    "Explore the escort workflow using example information. RAMISA does not arrange an escort through this preview." to
-      "নমুনা দিয়ে সঙ্গী খোঁজার পদ্ধতি দেখুন। এই অনুশীলন থেকে RAMISA কোনো সঙ্গীর ব্যবস্থা করে না।"
-  ),
   Screen.SafetyGuide to (
-    "Browse the safety guides by topic. Local conditions and advice can change." to
-      "বিষয় অনুযায়ী নিরাপত্তা নির্দেশিকা পড়ুন। স্থানীয় পরিস্থিতি ও পরামর্শ বদলাতে পারে।"
+    "Reviewed emergency guidance, first aid steps, escape-focused defense concepts, and wellness helplines from named sources." to
+      "বিশ্বস্ত উৎস থেকে নেওয়া নিরাপত্তা নির্দেশিকা, প্রাথমিক চিকিৎসা, আত্মরক্ষা ও সহায়তা নম্বর পড়ুন।"
   ),
   Screen.LegalAid to (
     "Prepare a draft and review it before sharing it with a qualified provider." to
       "খসড়া তৈরি করুন এবং উপযুক্ত সেবাদাতাকে দেওয়ার আগে পড়ে দেখুন।"
   ),
   Screen.CyberCrimeSupport to (
-    "Keep personal information and sensitive evidence private. Use the listed reporting contacts to ask for official help." to
-      "ব্যক্তিগত তথ্য ও সংবেদনশীল প্রমাণ গোপনে রাখুন। সরকারি সাহায্যের জন্য দেওয়া যোগাযোগের তথ্য ব্যবহার করুন।"
-  ),
-  Screen.FirstAid to (
-    "Open the offline reference by topic. In an emergency, seek qualified medical help." to
-      "বিষয় অনুযায়ী অফলাইন নির্দেশিকা খুলুন। জরুরি অবস্থায় যোগ্য চিকিৎসকের সহায়তা নিন।"
-  ),
-  Screen.WellnessCounseling to (
-    "Browse recovery exercises and find listed support organizations. Services and availability can vary." to
-      "সুস্থতার অনুশীলন ও সহায়তা প্রতিষ্ঠানের তথ্য দেখুন। সেবা ও প্রাপ্যতা বদলাতে পারে।"
-  ),
-  Screen.SelfDefense to (
-    "Read escape-focused safety guidance and seek qualified instruction for physical skills." to
-      "নিরাপদে সরে যাওয়ার নির্দেশনা পড়ুন এবং শারীরিক কৌশল শেখার জন্য যোগ্য প্রশিক্ষক খুঁজুন।"
+    "Analyze suspicious phishing, blackmail, impersonation, or cyberbullying signs in one workflow and export an evidence packet." to
+      "ফিশিং, ব্ল্যাকমেইল, ফেক আইডি বা হয়রানি এক জায়গায় বিশ্লেষণ করুন ও প্রমাণ প্রস্তুত করুন।"
   ),
   Screen.History to (
     "Read each recipient’s outcome separately. A sent status records modem acceptance. A delivered status needs a carrier receipt." to

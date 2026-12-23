@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -85,7 +86,7 @@ fun SafetyTimerScreen(
               style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             )
             Text(
-              text = "Automatic distress trigger if unconfirmed (সময়সীমা গার্ড)",
+              text = "Check-in reminder & authorized SOS review (সময়সীমা গার্ড)",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -190,7 +191,7 @@ fun SafetyTimerScreen(
                     color = PinkPrimaryDark
                   )
                   Text(
-                    text = "until auto SOS",
+                    text = "until check-in alert",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                   )
@@ -248,7 +249,7 @@ fun SafetyTimerScreen(
                   Spacer(modifier = Modifier.width(10.dp))
                   Column {
                     Text(
-                      text = "SAFETY DEAD MAN'S SWITCH",
+                      text = "USER-AUTHORIZED CHECK-IN TIMER",
                       style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                       color = PinkPrimary
                     )
@@ -292,6 +293,29 @@ fun SafetyTimerScreen(
                 }
               }
 
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = "Send check-in SMS if timer expires",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                  )
+                  Text(
+                    text = "Off by default: expiry opens SOS review without sending automatically.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                  )
+                }
+                Switch(
+                  checked = uiState.autoSendSmsOnExpiry,
+                  onCheckedChange = viewModel::setAutoSendSmsOnExpiry,
+                  modifier = Modifier.testTag("switch_timer_auto_sms")
+                )
+              }
+
               Button(
                 onClick = { viewModel.startSafetyTimer(onTriggerSos) },
                 colors = ButtonDefaults.buttonColors(containerColor = PinkPrimary),
@@ -331,7 +355,7 @@ fun SafetyTimerScreen(
             )
 
             Text(
-              text = "Starting the timer authorizes an SMS attempt to enabled contacts if you miss check-in. Tap ‘I’m Safe’ to cancel. Keep this screen open. SMS requires permission and cellular service, and location is included only when available.",
+              text = "If you miss check-in while this screen is open, RAMISA opens SOS review. Emergency SMS is only attempted on expiry if you turn on the opt-in switch above.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant
             )

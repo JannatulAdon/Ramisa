@@ -29,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
 import com.example.core.navigation.RamisaNavGraph
 import com.example.core.navigation.Screen
+import com.example.core.sensor.ShakeDetectorManager
 import com.example.core.service.FusedLocationBackgroundService
 import com.example.core.service.RamisaSafetyService
+import com.example.features.battery.BatteryMonitorManager
 import com.example.features.lockscreen.LockScreenSosManager
 import com.example.ui.theme.RamisaTheme
 import kotlinx.coroutines.CoroutineScope
@@ -88,10 +90,14 @@ class MainActivity : ComponentActivity() {
       configureLockScreenDisplay()
     }
 
-    // Start background services asynchronously so UI thread renders immediately without black screen
+    // Start background safety monitor only when an opt-in trigger is enabled.
     CoroutineScope(Dispatchers.Default).launch {
       try {
-        RamisaSafetyService.startService(applicationContext)
+        BatteryMonitorManager.initialize(applicationContext)
+        if (ShakeDetectorManager.isEnabled(applicationContext) ||
+          BatteryMonitorManager.isLowBatteryPingEnabled.value) {
+          RamisaSafetyService.startService(applicationContext)
+        }
         if (com.example.core.location.EmergencyLocationManager.hasLocationPermission(applicationContext)) {
           FusedLocationBackgroundService.startLocationService(applicationContext)
         }

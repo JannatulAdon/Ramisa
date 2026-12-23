@@ -57,22 +57,29 @@ data class CentralCommunityInfo(
   val isUnlocked: Boolean = true
 )
 
+/**
+ * Time-limited factual street/area observation without unsupported predictive safety scores.
+ */
 data class AreaSafetyReport(
   val id: String,
   val areaName: String,
   val areaNameBn: String,
   val district: String = "Dhaka",
-  val safetyScore: Int, // 1 - 100
-  val lightingRating: Float, // 1.0 - 5.0
-  val policePatrolRating: Float, // 1.0 - 5.0
-  val crowdDensity: String, // "High", "Moderate", "Isolated"
-  val crowdDensityBn: String,
-  val totalReviews: Int,
-  val lastReportedMinutesAgo: Int,
+  val observationSummary: String,
+  val lightingStatus: String,
+  val verificationStatus: HazardVerificationStatus = HazardVerificationStatus.UNVERIFIED_REPORT,
+  val confirmationsCount: Int = 1,
+  val reportedAtMillis: Long = System.currentTimeMillis(),
+  val expiresAtMillis: Long = System.currentTimeMillis() + 24 * 3_600_000L,
   val isCautionZone: Boolean = false,
   val safetyTips: List<String> = emptyList(),
   val safetyTipsBn: List<String> = emptyList()
-)
+) {
+  fun isActive(nowMillis: Long = System.currentTimeMillis()): Boolean = expiresAtMillis > nowMillis
+
+  fun remainingHours(nowMillis: Long = System.currentTimeMillis()): Int =
+    (((expiresAtMillis - nowMillis).coerceAtLeast(0L) + 3_599_999L) / 3_600_000L).toInt()
+}
 
 data class LiveShareSession(
   val trackingCode: String,

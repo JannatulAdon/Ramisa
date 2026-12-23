@@ -1,6 +1,7 @@
 package com.example.features.journey
 
 import android.Manifest
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -15,24 +16,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DirectionsBike
-import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
@@ -65,19 +64,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.domain.model.TravelMode
 import com.example.core.location.EmergencyLocationManager
+import com.example.domain.model.TravelMode
 import com.example.ui.theme.SafeGreenContainer
 import com.example.ui.theme.SafeGreenDark
 import com.example.ui.theme.SafeGreenPrimary
 import com.example.ui.theme.SafetyRedLight
 import com.example.ui.theme.SafetyRedPrimary
 
+/**
+ * Unified journey & transit monitoring screen (merged Safe Journey + Ride Safety).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SafeJourneyScreen(
@@ -94,18 +96,33 @@ fun SafeJourneyScreen(
   }
   val scrollState = rememberScrollState()
 
+  fun shareTripDetails() {
+    val share = Intent(Intent.ACTION_SEND).apply {
+      type = "text/plain"
+      putExtra(Intent.EXTRA_TEXT, viewModel.buildShareTripText())
+    }
+    context.startActivity(Intent.createChooser(share, "Share journey & ride details"))
+  }
+
   Scaffold(
     topBar = {
       TopAppBar(
         title = {
           Text(
-            text = "RAMISA Safe Journey",
+            text = "Journey & Ride Monitor",
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
           )
         },
         navigationIcon = {
           IconButton(onClick = onNavigateBack) {
-            Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
+            Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+          }
+        },
+        actions = {
+          if (onTriggerSos != null) {
+            TextButton(onClick = onTriggerSos, modifier = Modifier.testTag("btn_journey_header_sos")) {
+              Text("SOS", color = Color.White, fontWeight = FontWeight.Bold)
+            }
           }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -127,11 +144,18 @@ fun SafeJourneyScreen(
         .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
       uiState.statusMessage?.let { message ->
-        Text(message, style = MaterialTheme.typography.bodyMedium)
+        Surface(
+          shape = RoundedCornerShape(10.dp),
+          color = MaterialTheme.colorScheme.secondaryContainer,
+          modifier = Modifier.fillMaxWidth()
+        ) {
+          Text(message, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+        }
         Spacer(Modifier.height(12.dp))
       }
+
       if (uiState.isJourneyActive) {
-        // Active Journey Tracking Card
+        val active = uiState.activeJourney
         Card(
           modifier = Modifier
             .fillMaxWidth()
@@ -158,21 +182,18 @@ fun SafeJourneyScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                  text = "JOURNEY IN PROGRESS",
+                  text = "JOURNEY MONITORING ACTIVE",
                   style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
+                    letterSpacing = 0.8.sp
                   ),
                   color = SafeGreenDark
                 )
               }
 
-              Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = SafeGreenDark
-              ) {
+              Surface(shape = RoundedCornerShape(8.dp), color = SafeGreenDark) {
                 Text(
-                  text = "${uiState.expectedDurationMinutes} min ETA",
+                  text = "${uiState.expectedDurationMinutes}m ETA",
                   style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                   color = Color.White,
                   modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -180,20 +201,34 @@ fun SafeJourneyScreen(
               }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-              text = "${uiState.startLocation} to ${uiState.destination}",
+              text = "${active?.startLocation ?: uiState.startLocation} → ${active?.destination ?: uiState.destination}",
               style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
               color = SafeGreenDark
             )
             Text(
-              text = "Mode: ${uiState.travelMode.name.replace("_", " ")} • Elapsed: ${uiState.elapsedMinutes}m ${uiState.elapsedSeconds % 60}s",
+              text = "Mode: ${(active?.travelMode ?: uiState.travelMode).labelEn} • Elapsed: ${uiState.elapsedMinutes}m ${uiState.elapsedSeconds % 60}s",
               style = MaterialTheme.typography.bodySmall,
               color = SafeGreenDark.copy(alpha = 0.85f)
             )
+            if (!active?.vehiclePlateNumber.isNullOrBlank()) {
+              Text(
+                text = "Vehicle / Plate: ${active?.vehiclePlateNumber}",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = SafeGreenDark
+              )
+            }
+            if (!active?.driverInfo.isNullOrBlank()) {
+              Text(
+                text = "Driver / Ride: ${active?.driverInfo}",
+                style = MaterialTheme.typography.bodySmall,
+                color = SafeGreenDark
+              )
+            }
             Text(
-              text = uiState.activeJourney?.lastLocation?.description()?.let { "Last location: $it" }
+              text = active?.lastLocation?.description()?.let { "Last location: $it" }
                 ?: "Waiting for device location",
               style = MaterialTheme.typography.bodySmall,
               color = SafeGreenDark
@@ -201,7 +236,6 @@ fun SafeJourneyScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Progress bar
             val progress = (uiState.elapsedSeconds / (uiState.expectedDurationMinutes * 60f)).coerceIn(0f, 1f)
             LinearProgressIndicator(
               progress = { progress },
@@ -213,7 +247,18 @@ fun SafeJourneyScreen(
               trackColor = SafeGreenDark.copy(alpha = 0.2f)
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            OutlinedButton(
+              onClick = ::shareTripDetails,
+              modifier = Modifier.fillMaxWidth().testTag("btn_share_ride")
+            ) {
+              Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(6.dp))
+              Text("Share vehicle & trip details")
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -242,11 +287,25 @@ fun SafeJourneyScreen(
               ) {
                 Icon(imageVector = Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("CHECK", fontSize = 13.sp)
+                Text("Check-in", fontSize = 13.sp)
               }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            if (onTriggerSos != null) {
+              Spacer(modifier = Modifier.height(10.dp))
+              Button(
+                onClick = onTriggerSos,
+                colors = ButtonDefaults.buttonColors(containerColor = SafetyRedPrimary),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().testTag("btn_ride_emergency_sos")
+              ) {
+                Icon(imageVector = Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("OPEN EMERGENCY SOS REVIEW", fontWeight = FontWeight.Bold)
+              }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             TextButton(
               onClick = { confirmEnd = true },
@@ -257,24 +316,22 @@ fun SafeJourneyScreen(
           }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
       }
 
-      // Safe Journey Config Form
       Text(
-        text = "Plan Protected Travel",
+        text = "Journey & Transit Setup",
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.onBackground
       )
       Text(
-        text = "RAMISA will monitor your travel time and trigger an automatic safety check if unexpected delays occur.",
+        text = "Track your travel time, log rickshaw/CNG/ride-share details, share live coordinates, and check in on arrival.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
       )
 
-      Spacer(modifier = Modifier.height(20.dp))
+      Spacer(modifier = Modifier.height(16.dp))
 
-      // Start Location
       OutlinedTextField(
         value = uiState.startLocation,
         onValueChange = viewModel::onStartLocationChanged,
@@ -304,7 +361,6 @@ fun SafeJourneyScreen(
 
       Spacer(modifier = Modifier.height(12.dp))
 
-      // Destination
       OutlinedTextField(
         value = uiState.destination,
         onValueChange = viewModel::onDestinationChanged,
@@ -317,29 +373,20 @@ fun SafeJourneyScreen(
           .testTag("input_destination")
       )
 
-      Spacer(modifier = Modifier.height(16.dp))
+      Spacer(modifier = Modifier.height(14.dp))
 
-      // Travel Mode Selector
       Text(
-        text = "TRAVEL MODE (পরিবহন মাধ্যম)",
+        text = "TRANSPORT MODE (পরিবহন মাধ্যম)",
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.onSurfaceVariant
       )
       Spacer(modifier = Modifier.height(6.dp))
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-      ) {
-        listOf(
-          TravelMode.RICKSHAW to "Rickshaw",
-          TravelMode.CNG_AUTO to "CNG",
-          TravelMode.BUS to "Bus",
-          TravelMode.WALKING to "Walk"
-        ).forEach { (mode, label) ->
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(TravelMode.entries) { mode ->
           FilterChip(
             selected = uiState.travelMode == mode,
             onClick = { viewModel.onTravelModeSelected(mode) },
-            label = { Text(label, fontSize = 12.sp) },
+            label = { Text(mode.labelEn, fontSize = 12.sp) },
             colors = FilterChipDefaults.filterChipColors(
               selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
               selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -348,11 +395,45 @@ fun SafeJourneyScreen(
         }
       }
 
-      Spacer(modifier = Modifier.height(16.dp))
+      Spacer(modifier = Modifier.height(14.dp))
 
-      // Expected Travel Time
+      Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+      ) {
+        Column(
+          modifier = Modifier.padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Optional Ride / Vehicle Details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+          }
+          OutlinedTextField(
+            value = uiState.vehiclePlateNumber,
+            onValueChange = viewModel::onVehiclePlateChanged,
+            label = { Text("Vehicle Plate / Rickshaw No. (নম্বর প্লেট)") },
+            placeholder = { Text("e.g. Dhaka Metro-Tha 11-2233") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("input_plate_number")
+          )
+          OutlinedTextField(
+            value = uiState.driverInfo,
+            onValueChange = viewModel::onDriverInfoChanged,
+            label = { Text("Driver / Ride-share Details") },
+            placeholder = { Text("e.g. Pathao CNG / Driver name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("input_driver_info")
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(14.dp))
+
       Text(
-        text = "EXPECTED TIME (আনুমানিক সময়)",
+        text = "EXPECTED TRIP TIME (আনুমানিক সময়)",
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.onSurfaceVariant
       )
@@ -370,26 +451,46 @@ fun SafeJourneyScreen(
         }
       }
 
-      Spacer(modifier = Modifier.height(28.dp))
+      Spacer(modifier = Modifier.height(20.dp))
 
-      Button(
-        onClick = { viewModel.startJourney() },
-        enabled = !uiState.isJourneyActive,
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(52.dp)
-          .testTag("btn_start_journey"),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(
-          containerColor = MaterialTheme.colorScheme.primary
-        )
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Button(
+          onClick = { viewModel.startJourney() },
+          enabled = !uiState.isJourneyActive,
+          modifier = Modifier
+            .weight(1f)
+            .height(52.dp)
+            .testTag("btn_start_journey"),
+          shape = RoundedCornerShape(14.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+        ) {
+          Icon(imageVector = Icons.Outlined.Shield, contentDescription = null)
+          Spacer(modifier = Modifier.width(8.dp))
+          Text(
+            text = "START MONITOR",
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+          )
+        }
+        OutlinedButton(
+          onClick = ::shareTripDetails,
+          modifier = Modifier.height(52.dp).testTag("btn_share_trip_draft"),
+          shape = RoundedCornerShape(14.dp)
+        ) {
+          Icon(Icons.Default.Share, contentDescription = "Share")
+        }
+      }
+
+      Spacer(modifier = Modifier.height(20.dp))
+
+      Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp)
       ) {
-        Icon(imageVector = Icons.Outlined.Shield, contentDescription = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          text = "START SAFE JOURNEY",
-          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        )
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text("Reviewed Transit Reminders", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+          Text("• Note Metro registration plates before boarding CNGs/rickshaws and share details via the Share button.", style = MaterialTheme.typography.bodySmall)
+          Text("• Keep bags away from open side grills and sit near well-lit bus exits.", style = MaterialTheme.typography.bodySmall)
+        }
       }
 
       Spacer(modifier = Modifier.height(24.dp))
@@ -399,14 +500,13 @@ fun SafeJourneyScreen(
   if (confirmEnd) AlertDialog(
     onDismissRequest = { confirmEnd = false },
     title = { Text("End this journey?") },
-    text = { Text("This stops the arrival check and the current trip’s location tracking.") },
+    text = { Text("This stops the arrival check and current trip tracking.") },
     confirmButton = {
       TextButton(onClick = { confirmEnd = false; viewModel.cancelJourney() }) { Text("End journey") }
     },
     dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text("Keep tracking") } }
   )
 
-  // Safety Check Prompt Dialog
   if (uiState.isSafetyPromptVisible) {
     AlertDialog(
       onDismissRequest = { viewModel.triggerSafetyCheckPrompt(false) },
@@ -420,7 +520,7 @@ fun SafeJourneyScreen(
       },
       title = {
         Text(
-          text = "Proactive Safety Check",
+          text = "Journey Safety Check-in",
           style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
         )
       },
@@ -430,12 +530,9 @@ fun SafeJourneyScreen(
           verticalArrangement = Arrangement.spacedBy(8.dp),
           horizontalAlignment = Alignment.CenterHorizontally
         ) {
+          Text("Are you safe and on your expected route?", style = MaterialTheme.typography.bodyMedium)
           Text(
-            text = "Are you safe and on your expected route?",
-            style = MaterialTheme.typography.bodyMedium
-          )
-          Text(
-            text = "Check-in closes in ${uiState.promptCountdownSeconds} seconds. Use ‘I need help’ to open SOS.",
+            text = "Check-in closes in ${uiState.promptCountdownSeconds} seconds. Tap ‘I need help’ to open SOS review.",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
             color = SafetyRedLight
           )
@@ -452,9 +549,7 @@ fun SafeJourneyScreen(
       },
       dismissButton = {
         Button(
-          onClick = {
-            viewModel.confirmSafetyCheck(safe = false, onTriggerSos = onTriggerSos)
-          },
+          onClick = { viewModel.confirmSafetyCheck(safe = false, onTriggerSos = onTriggerSos) },
           colors = ButtonDefaults.buttonColors(containerColor = SafetyRedPrimary),
           modifier = Modifier.testTag("btn_trigger_sos_from_check")
         ) {

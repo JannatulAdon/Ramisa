@@ -69,11 +69,9 @@ import kotlinx.coroutines.launch
 import com.example.ui.theme.SafeGreenContainer
 import com.example.ui.theme.SafeGreenDark
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SafePlacesScreen(
+fun SafePlacesContent(
   viewModel: SafePlacesViewModel,
-  onNavigateBack: () -> Unit,
   modifier: Modifier = Modifier
 ) {
   val uiState by viewModel.uiState.collectAsState()
@@ -88,36 +86,10 @@ fun SafePlacesScreen(
     }
   }
 
-  Scaffold(
-    snackbarHost = { SnackbarHost(snackbar) },
-    topBar = {
-      TopAppBar(
-        title = {
-          Text(
-            text = "Safe places",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-          )
-        },
-        navigationIcon = {
-          IconButton(onClick = onNavigateBack) {
-            Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
-          }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = MaterialTheme.colorScheme.primary,
-          titleContentColor = Color.White,
-          navigationIconContentColor = Color.White,
-          actionIconContentColor = Color.White
-        )
-      )
-    },
-    modifier = modifier.fillMaxSize(),
-    containerColor = MaterialTheme.colorScheme.background
-  ) { paddingValues ->
+  Box(modifier = modifier) {
     Column(
       modifier = Modifier
         .fillMaxSize()
-        .padding(paddingValues)
         .padding(horizontal = 18.dp)
     ) {
       Spacer(modifier = Modifier.height(6.dp))
@@ -194,6 +166,7 @@ fun SafePlacesScreen(
         }
       }
     }
+    SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
   }
 }
 

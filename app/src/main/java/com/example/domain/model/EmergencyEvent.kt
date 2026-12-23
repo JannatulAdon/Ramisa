@@ -24,5 +24,7 @@ data class EmergencyEvent(
   val locationLabel: String = "Location unavailable",
   val status: EmergencyStatus = EmergencyStatus.SOS_ACTIVE,
   val notes: String = "",
-  val batteryLevel: Int = -1
+  val batteryLevel: Int = -1,
+  val classificationLabel: String = "",
+  val summaryText: String = ""
 )

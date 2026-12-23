@@ -78,8 +78,8 @@ class RamisaSafetyService : Service() {
 
     private fun createPersistentNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("RAMISA Safety Guard")
-            .setContentText("Actively monitoring 3x Shake SOS and battery triggers.")
+            .setContentTitle("RAMISA Safety Monitor")
+            .setContentText("Opt-in hardware shake and low-battery monitors active.")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
