@@ -12,8 +12,10 @@ import com.example.domain.model.Journey
 import com.example.domain.model.JourneyStatus
 import com.example.domain.model.TravelMode
 import com.example.domain.repository.JourneyRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +38,7 @@ data class JourneyUiState(
   val promptCountdownSeconds: Int = 30,
   val isDeviationAlertTriggered: Boolean = false,
   val isLiveSharingEnabled: Boolean = false,
+  val isRefreshingLiveLocation: Boolean = false,
   val liveShareUpdatedAtMillis: Long? = null,
   val liveShareMessage: String = "",
   val locationUpdatedAtMillis: Long? = null,
@@ -184,26 +187,32 @@ class JourneyViewModel(
   }
 
   fun refreshLiveLocationShare() {
-    val state = _uiState.value
-    val location = currentShareLocation()
-    if (state.isLiveSharingEnabled) {
-      _uiState.update {
-        it.copy(
+    if (_uiState.value.isRefreshingLiveLocation) return
+    _uiState.update { it.copy(isRefreshingLiveLocation = true, statusMessage = "Refreshing device GPS location…") }
+    viewModelScope.launch(Dispatchers.IO) {
+      val freshLocation = runCatching {
+        withTimeoutOrNull(7_000L) {
+          EmergencyLocationManager.getAccurateEmergencyCoordinates(getApplication())
+        }
+      }.getOrNull()?.takeIf { it.isAvailable }
+      val location = freshLocation ?: currentShareLocation()
+      val now = System.currentTimeMillis()
+      _uiState.update { state ->
+        state.copy(
+          isRefreshingLiveLocation = false,
           liveShareMessage = buildLiveShareMessageFor(location, state),
-          liveShareUpdatedAtMillis = System.currentTimeMillis(),
-          statusMessage = if (location?.isAvailable == true) {
-            "Live share message refreshed. Sharing still requires your tap."
-          } else {
-            "Location unavailable. Allow GPS permission or move to an open area and retry."
+          liveShareUpdatedAtMillis = now,
+          locationUpdatedAtMillis = if (location?.isAvailable == true) now else state.locationUpdatedAtMillis,
+          statusMessage = when {
+            state.isLiveSharingEnabled && location?.isAvailable == true ->
+              "Live share message refreshed. Sharing still requires your tap."
+            state.isLiveSharingEnabled ->
+              "Location unavailable. Allow GPS permission or move to an open area and retry."
+            location?.isAvailable == true ->
+              "Preview refreshed. Turn on live sharing or tap Share to send manually."
+            else ->
+              "GPS unavailable right now. Turn on location permission and retry."
           }
-        )
-      }
-    } else {
-      _uiState.update {
-        it.copy(
-          liveShareMessage = buildLiveShareMessageFor(location, state),
-          liveShareUpdatedAtMillis = System.currentTimeMillis(),
-          statusMessage = "Preview refreshed. Turn on live sharing or tap Share to send manually."
         )
       }
     }

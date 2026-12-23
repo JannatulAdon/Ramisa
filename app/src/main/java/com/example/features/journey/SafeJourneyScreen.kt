@@ -360,8 +360,9 @@ fun SafeJourneyScreen(
             fontWeight = FontWeight.Medium
           )
           uiState.liveShareUpdatedAtMillis?.let { updated ->
+            val formatted = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(updated))
             Text(
-              "Message prepared ${(System.currentTimeMillis() - updated) / 1000}s ago · manual share only",
+              "Message prepared at $formatted · manual share only",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -369,11 +370,12 @@ fun SafeJourneyScreen(
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
               onClick = viewModel::refreshLiveLocationShare,
+              enabled = !uiState.isRefreshingLiveLocation,
               modifier = Modifier.weight(1f).testTag("btn_refresh_live_location")
             ) {
               Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
-              Text("Refresh GPS")
+              Text(if (uiState.isRefreshingLiveLocation) "Refreshing…" else "Refresh GPS")
             }
             Button(
               onClick = ::shareLiveLocation,

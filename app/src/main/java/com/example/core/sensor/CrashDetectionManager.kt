@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.example.core.ai.RamisaSafetyEngine
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -30,6 +31,8 @@ class CrashDetectionManager(
   private var running = false
   private var lastAccelG = 0f
   private var lastGyro = 0f
+  private var peakImpactG = 0f
+  private var peakGyro = 0f
   private var impactAtElapsedMs = 0L
   private var pendingEvaluation: Runnable? = null
   private var lastAssessmentAtMs = 0L
@@ -47,14 +50,33 @@ class CrashDetectionManager(
       val now = SystemClock.elapsedRealtime()
       if (now - lastAssessmentAtMs < 4_000L) return
 
+      // Cancel pending evaluation if active movement resumes after a brief settling window.
+      if (impactAtElapsedMs > 0L) {
+        if (g > peakImpactG) peakImpactG = g
+        if (lastGyro > peakGyro) peakGyro = lastGyro
+        val elapsedSinceImpact = now - impactAtElapsedMs
+        if (elapsedSinceImpact > MOVEMENT_SETTLE_MS && abs(g - 1.0f) > ACTIVE_MOVEMENT_DELTA_G) {
+          pendingEvaluation?.let { handler.removeCallbacks(it) }
+          pendingEvaluation = null
+          impactAtElapsedMs = 0L
+          peakImpactG = 0f
+          peakGyro = 0f
+        }
+        return
+      }
+
       if (g >= DEFAULT_IMPACT_THRESHOLD_G) {
+        peakImpactG = g
+        peakGyro = lastGyro
         val immediate = RamisaSafetyEngine.evaluateCrashImpact(
-          accelMagnitudeG = g,
-          gyroMagnitude = lastGyro,
+          accelMagnitudeG = peakImpactG,
+          gyroMagnitude = peakGyro,
           postImpactImmobileMs = 0L
         )
         if (immediate.isLikelyCrash) {
           lastAssessmentAtMs = now
+          peakImpactG = 0f
+          peakGyro = 0f
           onAssessment(immediate)
         } else {
           // Possible impact: wait for post-impact immobility before offering confirmation.
@@ -64,10 +86,13 @@ class CrashDetectionManager(
             if (!running || impactAtElapsedMs == 0L) return@Runnable
             val immobileMs = SystemClock.elapsedRealtime() - impactAtElapsedMs
             val assessment = RamisaSafetyEngine.evaluateCrashImpact(
-              accelMagnitudeG = lastAccelG.coerceAtLeast(DEFAULT_IMPACT_THRESHOLD_G),
-              gyroMagnitude = lastGyro,
+              accelMagnitudeG = peakImpactG.coerceAtLeast(DEFAULT_IMPACT_THRESHOLD_G),
+              gyroMagnitude = peakGyro,
               postImpactImmobileMs = immobileMs
             )
+            impactAtElapsedMs = 0L
+            peakImpactG = 0f
+            peakGyro = 0f
             if (assessment.isImpactDetected) {
               lastAssessmentAtMs = SystemClock.elapsedRealtime()
               onAssessment(assessment)
@@ -88,7 +113,9 @@ class CrashDetectionManager(
       val x = event.values.getOrElse(0) { 0f }
       val y = event.values.getOrElse(1) { 0f }
       val z = event.values.getOrElse(2) { 0f }
-      lastGyro = sqrt(x * x + y * y + z * z)
+      val gyro = sqrt(x * x + y * y + z * z)
+      lastGyro = gyro
+      if (impactAtElapsedMs > 0L && gyro > peakGyro) peakGyro = gyro
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -105,6 +132,8 @@ class CrashDetectionManager(
     running = true
     lastAccelG = 0f
     lastGyro = 0f
+    peakImpactG = 0f
+    peakGyro = 0f
     impactAtElapsedMs = 0L
     val ok = manager.registerListener(accelerometerListener, accel, SensorManager.SENSOR_DELAY_UI)
     gyroscope?.let { manager.registerListener(gyroscopeListener, it, SensorManager.SENSOR_DELAY_UI) }
@@ -117,6 +146,8 @@ class CrashDetectionManager(
     pendingEvaluation?.let { handler.removeCallbacks(it) }
     pendingEvaluation = null
     impactAtElapsedMs = 0L
+    peakImpactG = 0f
+    peakGyro = 0f
     sensorManager?.unregisterListener(accelerometerListener)
     sensorManager?.unregisterListener(gyroscopeListener)
   }
@@ -135,5 +166,7 @@ class CrashDetectionManager(
   companion object {
     const val DEFAULT_IMPACT_THRESHOLD_G = 2.7f
     const val IMMOBILITY_WAIT_MS = 8_000L
+    const val MOVEMENT_SETTLE_MS = 1_500L
+    const val ACTIVE_MOVEMENT_DELTA_G = 0.6f
   }
 }

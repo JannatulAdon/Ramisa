@@ -1,7 +1,12 @@
 package com.example.features.threat
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -44,6 +49,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +79,72 @@ fun ThreatGuardScreen(
   val lifecycle = LocalLifecycleOwner.current.lifecycle
   val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
     if (granted) viewModel.startMonitoring() else viewModel.onMicrophonePermissionDenied()
+  }
+  var distressRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+  var isDistressListening by remember { mutableStateOf(false) }
+  var distressSpeechNote by remember { mutableStateOf<String?>(null) }
+
+  DisposableEffect(Unit) {
+    onDispose {
+      distressRecognizer?.destroy()
+      distressRecognizer = null
+    }
+  }
+
+  fun startDistressSpeechRecognition() {
+    if (uiState.isMonitoring) {
+      viewModel.stopMonitoring("Paused YAMNet while listening for spoken Bangla/Banglish distress phrases.")
+    }
+    val ctx = context.applicationContext
+    if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+      distressSpeechNote = "Speech recognition is unavailable on this device. Type a phrase or tap a sample instead."
+      return
+    }
+    distressRecognizer?.destroy()
+    val recognizer = SpeechRecognizer.createSpeechRecognizer(ctx)
+    distressRecognizer = recognizer
+    recognizer.setRecognitionListener(object : RecognitionListener {
+      override fun onReadyForSpeech(params: Bundle?) = Unit
+      override fun onBeginningOfSpeech() = Unit
+      override fun onRmsChanged(rmsdB: Float) = Unit
+      override fun onBufferReceived(buffer: ByteArray?) = Unit
+      override fun onEndOfSpeech() { isDistressListening = false }
+      override fun onError(error: Int) {
+        isDistressListening = false
+        distressSpeechNote = "Speech not recognised. Type a phrase or try a sample."
+      }
+      override fun onResults(results: Bundle?) {
+        isDistressListening = false
+        val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+        if (!text.isNullOrBlank()) {
+          distressSpeechNote = null
+          viewModel.updateDistressInput(text)
+          viewModel.analyzeDistressText()
+        } else {
+          distressSpeechNote = "No speech returned. Try again or type a phrase."
+        }
+      }
+      override fun onPartialResults(partialResults: Bundle?) = Unit
+      override fun onEvent(eventType: Int, params: Bundle?) = Unit
+    })
+    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+      putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+      putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak Bangla, Banglish, or English phrase")
+    }
+    isDistressListening = true
+    distressSpeechNote = null
+    runCatching { recognizer.startListening(intent) }.onFailure {
+      isDistressListening = false
+      distressSpeechNote = "Could not start speech recognition. Type a phrase or use a sample."
+    }
+  }
+
+  val distressMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    if (granted) startDistressSpeechRecognition() else {
+      distressSpeechNote = "Microphone permission is required for spoken phrase detection."
+    }
   }
 
   DisposableEffect(lifecycle, viewModel) {
@@ -284,6 +358,21 @@ fun ThreatGuardScreen(
             placeholder = { Text("e.g. বাঁচাও / bachao / help me") },
             modifier = Modifier.fillMaxWidth().testTag("input_distress_phrase")
           )
+          OutlinedButton(
+            onClick = {
+              val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+              if (granted) startDistressSpeechRecognition() else distressMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            modifier = Modifier.fillMaxWidth().testTag("btn_distress_mic")
+          ) {
+            Icon(Icons.Default.Mic, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text(if (isDistressListening) "Listening for phrase…" else "Speak Bangla / Banglish")
+          }
+          distressSpeechNote?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+          }
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
               onClick = { viewModel.loadDistressSample("বাঁচাও, আমাকে ছাড়ো!") },

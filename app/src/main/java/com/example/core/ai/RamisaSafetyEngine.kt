@@ -343,7 +343,8 @@ object RamisaSafetyEngine {
     ),
     IncidentDomain.CYBER to listOf(
       "blackmail", "phishing", "leak", "cyber", "otp", "hack", "scam", "fraud", "fake id",
-      "extort", "sextortion", "dox", "ব্ল্যাকমেইল", "ফিশিং", "প্রতারণা", "হ্যাক", "ফেক আইডি", "হয়রানি"
+      "extort", "sextortion", "dox", "bkash", "nagad", "rocket", "pin", "password", "edited photo",
+      "ব্ল্যাকমেইল", "ফিশিং", "প্রতারণা", "হ্যাক", "ফেক আইডি", "হয়রানি"
     ),
     IncidentDomain.ROAD to listOf(
       "accident", "crash", "collision", "road", "highway", "vehicle", "bus", "truck", "car",
@@ -995,11 +996,23 @@ object RamisaSafetyEngine {
     val scored = VERIFIED_EMERGENCY_KNOWLEDGE.map { entry ->
       val haystack = (listOf(entry.titleEn, entry.titleBn, entry.source) + entry.keywords + entry.stepsEn + entry.stepsBn)
         .joinToString(" ").lowercase(Locale.US)
-      val keywordHits = entry.keywords.count { q.contains(it.lowercase(Locale.US)) || it.lowercase(Locale.US).contains(q) && q.length >= 3 }
+      val keywordHits = entry.keywords.count { rawKw ->
+        val kw = rawKw.lowercase(Locale.US)
+        val isAsciiWord = kw.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' }
+        if (isAsciiWord && kw.length <= 4) {
+          Regex("(^|[^a-z0-9])${Regex.escape(kw)}($|[^a-z0-9])").containsMatchIn(q)
+        } else {
+          q.contains(kw) || (kw.contains(q) && q.length >= 3)
+        }
+      }
       val tokenHits = tokens.count { token -> haystack.contains(token) }
-      entry to (keywordHits * 3 + tokenHits)
-    }.filter { it.second > 0 }.sortedByDescending { it.second }
-    val selected = scored.take(maxEntries.coerceAtLeast(1)).map { it.first }
+      Triple(entry, keywordHits, keywordHits * 3 + tokenHits)
+    }.filter { it.third > 0 }
+    val primaryMatched = scored.filter { it.second > 0 }
+    val selected = (if (primaryMatched.isNotEmpty()) primaryMatched else scored)
+      .sortedByDescending { it.third }
+      .take(maxEntries.coerceAtLeast(1))
+      .map { it.first }
 
     if (selected.isEmpty()) {
       val fallback = "No verified knowledge-base entry closely matched your query, so no unverified claim is generated. " +
@@ -1340,7 +1353,7 @@ object RamisaSafetyEngine {
         titleBn = "আগুনের ঝুঁকি সতর্কতা — পুরনো ঢাকা / বাণিজ্যিক ভবন",
         area = "Old Dhaka",
         messageEn = "Offline demo advisory: report smoke or fire immediately, evacuate via stairs, and never re-enter for belongings.",
-        messageBn = "অফলাইন ডেমো সতর্কতা: ধোঁয়া বা আগুন দেখলে৯৯৯-এ জানান, সিঁড়ি দিয়ে বের হন এবং জিনিসের জন্য ভেতরে যাবেন না।",
+        messageBn = "অফলাইন ডেমো সতর্কতা: ধোঁয়া বা আগুন দেখলে ৯৯৯-এ জানান, সিঁড়ি দিয়ে বের হন এবং জিনিসের জন্য ভেতরে যাবেন না।",
         issuedAtMillis = nowMillis - 2 * hour,
         expiresAtMillis = nowMillis + 22 * hour,
         source = "Demo advisory based on Bangladesh Fire Service & Civil Defence public guidance",

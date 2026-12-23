@@ -51,6 +51,13 @@ class MedicalEmergencyModeViewModel(application: Application) : AndroidViewModel
   val uiState: StateFlow<MedicalEmergencyModeUiState> = _uiState.asStateFlow()
 
   init {
+    viewModelScope.launch {
+      AppSessionManager.currentUser.collect { sessionProfile ->
+        if (sessionProfile != null) {
+          applyProfile(sessionProfile)
+        }
+      }
+    }
     refreshProfile()
   }
 
@@ -87,6 +94,72 @@ class MedicalEmergencyModeViewModel(application: Application) : AndroidViewModel
       )
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Feature 19: Offline Emergency Mode
+// ---------------------------------------------------------------------------
+
+data class OfflineEmergencyUiState(
+  val isOnline: Boolean = false,
+  val profile: UserProfile = UserProfile(),
+  val emergencyContacts: List<EmergencyContact> = emptyList(),
+  val card: RamisaSafetyEngine.MedicalEmergencyCard =
+    RamisaSafetyEngine.buildMedicalEmergencyCard(UserProfile())
+)
+
+class OfflineEmergencyViewModel(application: Application) : AndroidViewModel(application) {
+  private val _uiState = MutableStateFlow(OfflineEmergencyUiState())
+  val uiState: StateFlow<OfflineEmergencyUiState> = _uiState.asStateFlow()
+
+  init {
+    viewModelScope.launch {
+      AppSessionManager.currentUser.collect { sessionProfile ->
+        if (sessionProfile != null) {
+          _uiState.update { state ->
+            state.copy(
+              profile = sessionProfile,
+              card = RamisaSafetyEngine.buildMedicalEmergencyCard(sessionProfile, state.emergencyContacts)
+            )
+          }
+        }
+      }
+    }
+    refresh()
+  }
+
+  fun refresh() {
+    val online = checkNetworkAvailable()
+    _uiState.update { it.copy(isOnline = online) }
+    viewModelScope.launch {
+      val sessionProfile = AppSessionManager.currentUser.value
+      val loaded = runCatching {
+        val db = AppDatabase.getDatabase(getApplication())
+        val dbProfile = db.userDao().getProfileSync()?.toDomain()
+        val contacts = db.emergencyContactDao().getAllContactsSync()
+        dbProfile to contacts
+      }.getOrNull()
+      val resolved = sessionProfile ?: loaded?.first ?: UserProfile()
+      val contacts = loaded?.second.orEmpty()
+      _uiState.update {
+        it.copy(
+          isOnline = checkNetworkAvailable(),
+          profile = resolved,
+          emergencyContacts = contacts,
+          card = RamisaSafetyEngine.buildMedicalEmergencyCard(resolved, contacts)
+        )
+      }
+    }
+  }
+
+  private fun checkNetworkAvailable(): Boolean = runCatching {
+    val cm = getApplication<Application>()
+      .getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+      ?: return false
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+  }.getOrDefault(false)
 }
 
 // ---------------------------------------------------------------------------

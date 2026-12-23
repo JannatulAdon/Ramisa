@@ -419,7 +419,7 @@ fun MultimodalHazardScreen(
             OutlinedTextField(
               value = state.averageColorHex,
               onValueChange = viewModel::updateAverageColorHex,
-              label = { Text("Color hex (optional)") },
+              label = { Text("Color hex") },
               singleLine = true,
               modifier = Modifier.weight(1f).testTag("input_mm_color")
             )
@@ -463,7 +463,10 @@ fun MultimodalHazardScreen(
               ) { Text("Copy suggestion") }
               if (onOpenHazardMap != null) {
                 Button(
-                  onClick = onOpenHazardMap,
+                  onClick = {
+                    com.example.features.map.HazardDraftBridge.setDraft(result)
+                    onOpenHazardMap()
+                  },
                   modifier = Modifier.weight(1f).testTag("btn_mm_open_map")
                 ) { Text("Open safety map") }
               }
@@ -755,6 +758,125 @@ fun EvidenceAnalyzerScreen(
   val state by viewModel.uiState.collectAsState()
   val context = LocalContext.current
   val bundle = state.bundle
+  var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+  var isListening by remember { mutableStateOf(false) }
+  var mediaNote by remember { mutableStateOf<String?>(null) }
+
+  DisposableEffect(Unit) {
+    onDispose {
+      speechRecognizer?.destroy()
+      speechRecognizer = null
+    }
+  }
+
+  fun startAudioTranscription() {
+    val ctx = context.applicationContext
+    if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+      mediaNote = "Device speech recognition is unavailable. Paste or type the audio transcript below."
+      return
+    }
+    speechRecognizer?.destroy()
+    val recognizer = SpeechRecognizer.createSpeechRecognizer(ctx)
+    speechRecognizer = recognizer
+    recognizer.setRecognitionListener(object : RecognitionListener {
+      override fun onReadyForSpeech(params: Bundle?) = Unit
+      override fun onBeginningOfSpeech() = Unit
+      override fun onRmsChanged(rmsdB: Float) = Unit
+      override fun onBufferReceived(buffer: ByteArray?) = Unit
+      override fun onEndOfSpeech() { isListening = false }
+      override fun onError(error: Int) {
+        isListening = false
+        mediaNote = "Could not transcribe audio. Paste or type the transcript below."
+      }
+      override fun onResults(results: Bundle?) {
+        isListening = false
+        val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+        if (!text.isNullOrBlank()) {
+          viewModel.setDraftType(EvidenceType.AUDIO)
+          if (state.draftLabel.isBlank()) viewModel.updateDraftLabel("Voice transcript")
+          viewModel.updateDraftText(text)
+          mediaNote = "Audio transcribed on-device. Review and edit before adding."
+        } else {
+          mediaNote = "No speech detected. Try again or type the transcript manually."
+        }
+      }
+      override fun onPartialResults(partialResults: Bundle?) = Unit
+      override fun onEvent(eventType: Int, params: Bundle?) = Unit
+    })
+    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+      putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+      putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak evidence details to transcribe")
+    }
+    isListening = true
+    mediaNote = null
+    runCatching { recognizer.startListening(intent) }.onFailure {
+      isListening = false
+      mediaNote = "Could not start speech recognition. Paste or type the transcript below."
+    }
+  }
+
+  val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    if (granted) startAudioTranscription() else {
+      mediaNote = "Microphone permission is needed to transcribe audio. You can still type or paste text."
+    }
+  }
+
+  val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+    if (uri != null) {
+      runCatching {
+        val resolver = context.contentResolver
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { stream -> BitmapFactory.decodeStream(stream, null, boundsOpts) }
+        val width = boundsOpts.outWidth.coerceAtLeast(0)
+        val height = boundsOpts.outHeight.coerceAtLeast(0)
+        val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+        val bitmap = resolver.openInputStream(uri)?.use { stream -> BitmapFactory.decodeStream(stream, null, options) }
+        var hex = "n/a"
+        var brightnessText = "n/a"
+        if (bitmap != null) {
+          var rSum = 0L; var gSum = 0L; var bSum = 0L; var lumSum = 0.0; var count = 0
+          val stepX = (bitmap.width / 32).coerceAtLeast(1)
+          val stepY = (bitmap.height / 32).coerceAtLeast(1)
+          var y = 0
+          while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+              val pixel = bitmap.getPixel(x, y)
+              val r = (pixel shr 16) and 0xFF
+              val g = (pixel shr 8) and 0xFF
+              val b = pixel and 0xFF
+              rSum += r; gSum += g; bSum += b
+              lumSum += (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+              count++
+              x += stepX
+            }
+            y += stepY
+          }
+          bitmap.recycle()
+          if (count > 0) {
+            hex = String.format(
+              Locale.US, "#%02X%02X%02X",
+              (rSum / count).toInt().coerceIn(0, 255),
+              (gSum / count).toInt().coerceIn(0, 255),
+              (bSum / count).toInt().coerceIn(0, 255)
+            )
+            brightnessText = String.format(Locale.US, "%.2f", (lumSum / count).toFloat())
+          }
+        }
+        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "evidence-photo"
+        viewModel.setDraftType(EvidenceType.IMAGE)
+        viewModel.updateDraftLabel("Photo evidence: $name")
+        val existingText = state.draftText.trim()
+        val metadata = "Image file: $name | Resolution: ${width}x${height} | Avg color: $hex | Brightness: $brightnessText"
+        viewModel.updateDraftText(if (existingText.isBlank()) metadata else "$metadata\n$existingText")
+        mediaNote = "Photo metadata extracted on-device. Add a short description of what the image shows."
+      }.onFailure {
+        mediaNote = "Could not inspect selected photo. You can still describe it manually."
+      }
+    }
+  }
 
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("evidence_analyzer_screen"),
@@ -774,7 +896,7 @@ fun EvidenceAnalyzerScreen(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text("Add evidence item", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
           Text(
-            "Paste extracted text from an audio recording, describe a photo, or write a note. Analysis categorizes each item, tags relevant details, and creates a shareable evidence bundle on-device.",
+            "Transcribe spoken audio, pick a photo for on-device metadata extraction, or paste text notes. Analysis categorizes each item and creates a shareable evidence bundle.",
             style = MaterialTheme.typography.bodySmall
           )
           Text("Evidence type", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
@@ -788,6 +910,27 @@ fun EvidenceAnalyzerScreen(
               )
             }
           }
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+              onClick = {
+                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                  PackageManager.PERMISSION_GRANTED
+                if (granted) startAudioTranscription() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+              },
+              modifier = Modifier.weight(1f).testTag("btn_evidence_transcribe_audio")
+            ) {
+              Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.size(4.dp))
+              Text(if (isListening) "Listening…" else "Transcribe audio", style = MaterialTheme.typography.labelSmall)
+            }
+            OutlinedButton(
+              onClick = { imagePicker.launch("image/*") },
+              modifier = Modifier.weight(1f).testTag("btn_evidence_pick_photo")
+            ) {
+              Text("Pick photo", style = MaterialTheme.typography.labelSmall)
+            }
+          }
+          mediaNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
           OutlinedTextField(
             value = state.draftLabel,
             onValueChange = viewModel::updateDraftLabel,

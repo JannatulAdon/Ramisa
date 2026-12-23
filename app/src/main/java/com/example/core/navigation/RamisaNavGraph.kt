@@ -465,7 +465,9 @@ fun RamisaNavGraph(
         MedicalEmergencyModeScreen(
           viewModel = androidx.lifecycle.viewmodel.compose.viewModel<MedicalEmergencyModeViewModel>(),
           onNavigateBack = { navController.popBackStack() },
-          onOpenSos = { navController.navigate(Screen.Emergency.route) }
+          onOpenSos = { navController.navigate(Screen.Emergency.route) },
+          onEditProfile = { navController.navigate(Screen.Profile.route) },
+          onManageContacts = { navController.navigate(Screen.EmergencyContacts.route) }
         )
       }
 
@@ -542,7 +544,10 @@ fun RamisaNavGraph(
       composable(Screen.OfflineEmergency.route) {
         OfflineEmergencyModeScreen(
           onNavigateBack = { navController.popBackStack() },
-          onOpenSos = { navController.navigate(Screen.Emergency.route) }
+          onOpenSos = { navController.navigate(Screen.Emergency.route) },
+          onOpenOfflineMaps = { navController.navigate(Screen.DangerMap.route) },
+          onOpenContacts = { navController.navigate(Screen.EmergencyContacts.route) },
+          onOpenMeshPreview = { navController.navigate(Screen.MeshNetwork.route) }
         )
       }
 

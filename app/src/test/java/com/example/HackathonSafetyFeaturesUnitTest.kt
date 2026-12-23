@@ -961,6 +961,7 @@ class HackathonSafetyFeaturesUnitTest {
     assertEquals(RamisaSafetyEngine.IncidentDomain.MEDICAL, vm.uiState.value.classification.domain)
     vm.selectSituation(RamisaSafetyEngine.IncidentSituation.MEDICAL_EMERGENCY)
     assertNull(vm.uiState.value.situation)
+    vm.updateNote("")
     vm.setTriggerType(TriggerType.JOURNEY_DEVIATION)
     assertEquals(RamisaSafetyEngine.IncidentDomain.ROAD, vm.uiState.value.classification.domain)
   }
@@ -1047,6 +1048,69 @@ class HackathonSafetyFeaturesUnitTest {
     assertFalse(disabled.isLiveSharingEnabled)
     assertEquals("", disabled.liveShareMessage)
     assertNull(disabled.liveShareUpdatedAtMillis)
+  }
+
+  @Test fun `hazard draft bridge stores and clears multimodal drafts`() {
+    val draft = RamisaSafetyEngine.analyzeHazardImageFallback(
+      visualTags = listOf("fire", "smoke"),
+      hintText = "Karwan Bazar market"
+    )
+    com.example.features.map.HazardDraftBridge.setDraft(draft)
+    assertEquals(draft.suggestedTitle, com.example.features.map.HazardDraftBridge.pendingDraft.value?.suggestedTitle)
+    assertEquals(HazardCategory.FIRE_HAZARD, com.example.features.map.HazardDraftBridge.pendingDraft.value?.detectedCategory)
+    com.example.features.map.HazardDraftBridge.clear()
+    assertNull(com.example.features.map.HazardDraftBridge.pendingDraft.value)
+  }
+
+  @Test fun `offline emergency view model builds card safely without network`() = runTest(dispatcher) {
+    val vm = com.example.features.safetytools.OfflineEmergencyViewModel(RuntimeEnvironment.getApplication())
+    vm.refresh()
+    val state = vm.uiState.value
+    assertNotNull(state.card)
+    assertTrue(state.card.shareText.contains("RAMISA MEDICAL EMERGENCY CARD"))
+  }
+
+  @Test fun `disaster alerts bangla copy has proper spacing and invariants hold`() {
+    assertFalse(RamisaSafetyEngine.CAN_AUTONOMOUSLY_TRIGGER_SOS)
+    assertFalse(RamisaSafetyEngine.CAN_DELAY_SOS)
+    val alerts = RamisaSafetyEngine.sampleDisasterAlerts()
+    alerts.forEach { alert ->
+      assertFalse("Found missing space in Bangla alert ${alert.id}", alert.messageBn.contains("দেখলে৯৯৯"))
+    }
+    val fireRag = RamisaSafetyEngine.answerVerifiedEmergencyQuery("What should I do if there is a fire in my building?")
+    assertTrue(fireRag.grounded)
+    assertEquals(listOf("vk_fire"), fireRag.matchedEntries.map { it.id })
+  }
+
+  @Test fun `danger map duplicate flow confirms existing report or allows submit anyway`() = runTest(dispatcher) {
+    val app = RuntimeEnvironment.getApplication()
+    val vm = com.example.features.map.DangerMapViewModel(app)
+    val point = org.maplibre.android.geometry.LatLng(23.7508, 90.3910)
+    vm.openReportDialog(point)
+    vm.submitHazardReport(
+      title = "Broken streetlight near corner",
+      areaName = "Farmgate",
+      observation = "Street is very dark after sunset near footbridge",
+      category = HazardCategory.POOR_LIGHTING,
+      ttlHours = 24
+    )
+    Thread.sleep(300)
+    // Open again with the same content at the same coordinates to trigger duplicate detection.
+    vm.openReportDialog(point)
+    vm.submitHazardReport(
+      title = "Broken streetlight near corner",
+      areaName = "Farmgate",
+      observation = "Street is very dark after sunset near footbridge",
+      category = HazardCategory.POOR_LIGHTING,
+      ttlHours = 24
+    )
+    Thread.sleep(300)
+    val match = vm.uiState.value.duplicateMatch
+    assertNotNull("Expected duplicate match for identical nearby report", match)
+    vm.confirmDuplicateExisting(match!!.existingReport.id)
+    Thread.sleep(300)
+    assertNull(vm.uiState.value.duplicateMatch)
+    assertTrue(vm.uiState.value.reportSubmissionSuccess)
   }
 
   private class TestUserDao : UserDao {

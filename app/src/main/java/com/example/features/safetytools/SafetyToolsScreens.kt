@@ -79,10 +79,14 @@ fun MedicalEmergencyModeScreen(
   viewModel: MedicalEmergencyModeViewModel,
   onNavigateBack: () -> Unit,
   onOpenSos: (() -> Unit)? = null,
+  onEditProfile: (() -> Unit)? = null,
+  onManageContacts: (() -> Unit)? = null,
   modifier: Modifier = Modifier
 ) {
   val state by viewModel.uiState.collectAsState()
   val context = LocalContext.current
+
+  LaunchedEffect(viewModel) { viewModel.refreshProfile() }
 
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("medical_emergency_screen"),
@@ -172,6 +176,23 @@ fun MedicalEmergencyModeScreen(
           Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.size(4.dp))
           Text("Share card")
+        }
+      }
+
+      if (onEditProfile != null || onManageContacts != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          onEditProfile?.let { edit ->
+            OutlinedButton(
+              onClick = edit,
+              modifier = Modifier.weight(1f).testTag("btn_medical_edit_profile")
+            ) { Text("Edit medical profile") }
+          }
+          onManageContacts?.let { manage ->
+            OutlinedButton(
+              onClick = manage,
+              modifier = Modifier.weight(1f).testTag("btn_medical_manage_contacts")
+            ) { Text("Manage contacts") }
+          }
         }
       }
 
@@ -394,7 +415,7 @@ fun DisasterAlertsScreen(
         actions = {
           if (onOpenSos != null) {
             TextButton(onClick = onOpenSos, modifier = Modifier.testTag("btn_disaster_header_sos")) {
-              Text("SOS", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+              Text("SOS", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
             }
           }
         }
@@ -414,6 +435,18 @@ fun DisasterAlertsScreen(
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag("input_disaster_search")
       )
+      Text("Quick area filter", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val quickAreas = listOf("" to "All areas", "Dhaka" to "Dhaka", "Sylhet" to "Sylhet", "Coastal" to "Coastal", "National" to "National")
+        items(quickAreas) { (value, label) ->
+          FilterChip(
+            selected = state.query.equals(value, ignoreCase = true) || (value.isEmpty() && state.query.isBlank()),
+            onClick = { viewModel.updateQuery(value) },
+            label = { Text(label) },
+            modifier = Modifier.testTag("chip_disaster_area_${value.ifBlank { "all" }.lowercase(Locale.US)}")
+          )
+        }
+      }
       Text("Disaster type", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
       LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(DisasterType.entries) { type ->
@@ -806,17 +839,22 @@ fun MissingPersonScreen(
 fun OfflineEmergencyModeScreen(
   onNavigateBack: () -> Unit,
   onOpenSos: () -> Unit,
+  viewModel: OfflineEmergencyViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
+  onOpenOfflineMaps: (() -> Unit)? = null,
+  onOpenContacts: (() -> Unit)? = null,
+  onOpenMeshPreview: (() -> Unit)? = null,
   modifier: Modifier = Modifier
 ) {
   val context = LocalContext.current
-  val user by AppSessionManager.currentUser.collectAsStateWithLifecycle()
-  val profile: UserProfile = user ?: UserProfile()
-  val card = remember(profile) { RamisaSafetyEngine.buildMedicalEmergencyCard(profile) }
+  val state by viewModel.uiState.collectAsState()
+  val card = state.card
   val quickGuides = remember {
     RamisaSafetyEngine.VERIFIED_EMERGENCY_KNOWLEDGE.filter {
       it.id in setOf("vk_fire", "vk_flood", "vk_bleeding", "vk_road_accident")
     }
   }
+
+  LaunchedEffect(viewModel) { viewModel.refresh() }
 
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("offline_emergency_screen"),
@@ -827,7 +865,7 @@ fun OfflineEmergencyModeScreen(
         onNavigateBack = onNavigateBack,
         actions = {
           TextButton(onClick = onOpenSos, modifier = Modifier.testTag("btn_offline_header_sos")) {
-            Text("SOS", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+            Text("SOS", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
           }
         }
       )
@@ -838,10 +876,24 @@ fun OfflineEmergencyModeScreen(
       verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
       Card(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().testTag("card_offline_status"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
       ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+              shape = RoundedCornerShape(8.dp),
+              color = if (state.isOnline) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+              else MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+            ) {
+              Text(
+                if (state.isOnline) "ONLINE (offline cache ready)" else "OFFLINE MODE",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+              )
+            }
+          }
           Text("Available without internet or API keys", fontWeight = FontWeight.Bold)
           Text(
             "This screen uses bundled guidance and your saved profile. Voice calls to 999/109/1098 use your phone's cellular service if available; VPN/data is not required.",
@@ -872,6 +924,35 @@ fun OfflineEmergencyModeScreen(
         }
       }
 
+      Card(Modifier.fillMaxWidth().testTag("card_offline_contacts")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text("Saved trusted contacts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+          if (state.emergencyContacts.isEmpty()) {
+            Text(
+              "No contacts saved on this device yet. Add trusted contacts to call or SMS them offline.",
+              style = MaterialTheme.typography.bodySmall
+            )
+          } else {
+            state.emergencyContacts.forEach { contact ->
+              Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                  "${contact.name} (${contact.relationship.ifBlank { "Contact" }}) · ${contact.phone}",
+                  style = MaterialTheme.typography.bodySmall,
+                  modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { openDialerSafe(context, contact.phone) }) { Text("Call") }
+              }
+            }
+          }
+          onOpenContacts?.let { open ->
+            OutlinedButton(
+              onClick = open,
+              modifier = Modifier.fillMaxWidth().testTag("btn_offline_manage_contacts")
+            ) { Text("Manage emergency contacts") }
+          }
+        }
+      }
+
       Card(Modifier.fillMaxWidth().testTag("card_offline_medical")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text("Offline medical card", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -886,6 +967,23 @@ fun OfflineEmergencyModeScreen(
             onClick = { copyPlainText(context, "Offline medical card", card.shareText) },
             modifier = Modifier.testTag("btn_offline_copy_card")
           ) { Text("Copy medical card") }
+        }
+      }
+
+      if (onOpenOfflineMaps != null || onOpenMeshPreview != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          onOpenOfflineMaps?.let { open ->
+            OutlinedButton(
+              onClick = open,
+              modifier = Modifier.weight(1f).testTag("btn_offline_open_maps")
+            ) { Text("Saved maps") }
+          }
+          onOpenMeshPreview?.let { open ->
+            OutlinedButton(
+              onClick = open,
+              modifier = Modifier.weight(1f).testTag("btn_offline_open_mesh")
+            ) { Text("Offline mesh") }
+          }
         }
       }
 

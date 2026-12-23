@@ -114,7 +114,10 @@ fun SafePlacesContent(
 
       Spacer(modifier = Modifier.height(10.dp))
 
-      LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      LazyRow(
+        modifier = Modifier.testTag("row_place_filters"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+      ) {
         item {
           FilterChip(
             selected = uiState.selectedFilter == null,
