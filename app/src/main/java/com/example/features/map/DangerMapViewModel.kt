@@ -5,11 +5,11 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.location.EmergencyLocationManager
-import com.example.data.repository.DangerZonesRepositoryImpl
-import com.example.domain.model.DangerCategory
-import com.example.domain.model.DangerZone
+import com.example.data.repository.HazardReportsRepositoryImpl
 import com.example.domain.model.GeoLocation
-import com.example.domain.model.RiskLevel
+import com.example.domain.model.HazardCategory
+import com.example.domain.model.HazardReport
+import com.example.domain.model.HazardVerificationStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,43 +17,36 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.maplibre.android.geometry.LatLng
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 data class DangerMapUiState(
   val deviceLocation: GeoLocation? = null,
   val locationMessage: String? = null,
   val centeringLocation: Boolean = false,
-  val selectedZone: DangerZone? = null,
+  val selectedReport: HazardReport? = null,
   val searchQuery: String = "",
-  val selectedRiskFilter: RiskLevel? = null,
-  val selectedCategoryFilter: DangerCategory? = null,
-  val allDangerZones: List<DangerZone> = emptyList(),
-  val filteredDangerZones: List<DangerZone> = emptyList(),
-  val nearestLocalReport: DangerZone? = null,
+  val selectedVerificationFilter: HazardVerificationStatus? = null,
+  val selectedCategoryFilter: HazardCategory? = null,
+  val allReports: List<HazardReport> = emptyList(),
+  val filteredReports: List<HazardReport> = emptyList(),
+  val nearestActiveReport: HazardReport? = null,
   val reportPoint: LatLng? = null,
   val reportSubmissionSuccess: Boolean = false,
   val reportError: String? = null,
   val savingReport: Boolean = false,
-  val mapLayer: MapLayerType = MapLayerType.HEATMAP,
   val cameraAction: Pair<Long, MapCameraAction>? = null
 )
 
-enum class MapLayerType { HEATMAP, RISK_PINS, SAFE_CORRIDORS }
-
 class DangerMapViewModel(application: Application) : AndroidViewModel(application) {
-  private val repository = DangerZonesRepositoryImpl(application)
+  private val repository = HazardReportsRepositoryImpl(application)
   private val _uiState = MutableStateFlow(DangerMapUiState())
   val uiState: StateFlow<DangerMapUiState> = _uiState.asStateFlow()
 
   init {
     viewModelScope.launch(Dispatchers.IO) { repository.loadLocalReports() }
     viewModelScope.launch {
-      repository.dangerZones.collect { zones ->
-        update { it.copy(allDangerZones = zones) }
+      repository.hazardReports.collect { reports ->
+        update { it.copy(allReports = reports) }
       }
     }
     viewModelScope.launch {
@@ -90,11 +83,11 @@ class DangerMapViewModel(application: Application) : AndroidViewModel(applicatio
     update { it.copy(deviceLocation = null, locationMessage = "Enable location permission to see where you are.") }
   }
 
-  fun selectZone(zone: DangerZone, recenter: Boolean = false) {
+  fun selectReport(report: HazardReport, recenter: Boolean = false) {
     update {
       it.copy(
-        selectedZone = zone,
-        cameraAction = if (recenter) cameraAction(MapCameraAction.Center(LatLng(zone.latitude, zone.longitude), 13.0))
+        selectedReport = report,
+        cameraAction = if (recenter) cameraAction(MapCameraAction.Center(LatLng(report.latitude, report.longitude), 13.5))
           else it.cameraAction
       )
     }
@@ -102,13 +95,11 @@ class DangerMapViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun setSearchQuery(query: String) = update { it.copy(searchQuery = query) }
 
-  fun setRiskFilter(risk: RiskLevel?) =
-    update { it.copy(selectedRiskFilter = risk.takeUnless { value -> value == it.selectedRiskFilter }) }
+  fun setVerificationFilter(status: HazardVerificationStatus?) =
+    update { it.copy(selectedVerificationFilter = status.takeUnless { value -> value == it.selectedVerificationFilter }) }
 
-  fun setCategoryFilter(category: DangerCategory?) =
+  fun setCategoryFilter(category: HazardCategory?) =
     update { it.copy(selectedCategoryFilter = category.takeUnless { value -> value == it.selectedCategoryFilter }) }
-
-  fun setMapLayer(layer: MapLayerType) = update { it.copy(mapLayer = layer) }
 
   fun zoom(steps: Double) = update { it.copy(cameraAction = cameraAction(MapCameraAction.Zoom(steps))) }
 
@@ -119,14 +110,26 @@ class DangerMapViewModel(application: Application) : AndroidViewModel(applicatio
     if (!_uiState.value.savingReport) update { it.copy(reportPoint = null) }
   }
 
-  fun submitUnsafeSpot(name: String, area: String, reason: String) {
+  fun submitHazardReport(
+    title: String,
+    areaName: String,
+    observation: String,
+    category: HazardCategory,
+    ttlHours: Int
+  ) {
     val state = _uiState.value
     val point = state.reportPoint ?: return
-    if (state.savingReport || name.isBlank() || reason.isBlank()) return
+    if (state.savingReport || title.isBlank() || observation.isBlank()) return
     update { it.copy(savingReport = true, reportError = null) }
     viewModelScope.launch(Dispatchers.IO) {
-      val success = repository.reportNewUnsafeLocation(
-        name.trim(), area.trim(), reason.trim(), point.latitude, point.longitude
+      val success = repository.submitHazardReport(
+        title = title.trim(),
+        areaName = areaName.trim(),
+        observation = observation.trim(),
+        category = category,
+        ttlHours = ttlHours,
+        lat = point.latitude,
+        lng = point.longitude
       )
       update {
         it.copy(
@@ -138,27 +141,44 @@ class DangerMapViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
+  fun confirmReport(reportId: String) {
+    viewModelScope.launch(Dispatchers.IO) {
+      repository.confirmHazardReport(reportId)
+    }
+  }
+
+  fun resolveReport(reportId: String) {
+    viewModelScope.launch(Dispatchers.IO) {
+      repository.resolveHazardReport(reportId)
+    }
+  }
+
   private fun update(change: (DangerMapUiState) -> DangerMapUiState) {
+    val now = System.currentTimeMillis()
     _uiState.update { current ->
       val next = change(current)
       val query = next.searchQuery.trim()
       val location = next.deviceLocation?.takeIf(::isFresh)
-      val sorted = next.allDangerZones.sortedBy { zone ->
-        location?.let { distanceKm(it, zone) } ?: 0.0
+      val activeReports = next.allReports.filter { it.isActive(now) }
+      val sorted = activeReports.sortedBy { report ->
+        location?.let { HazardReportsRepositoryImpl.distanceKm(it.latitude, it.longitude, report.latitude, report.longitude) } ?: 0.0
       }
-      val filtered = sorted.filter { zone ->
-        (next.selectedRiskFilter == null || zone.riskLevel == next.selectedRiskFilter) &&
-          (next.selectedCategoryFilter == null || zone.category == next.selectedCategoryFilter) &&
-          (query.isEmpty() || zone.name.contains(query, true) || zone.areaName.contains(query, true) ||
-            zone.reportedIncidentsSummary.contains(query, true))
+      val filtered = sorted.filter { report ->
+        (next.selectedVerificationFilter == null || report.verificationStatus == next.selectedVerificationFilter) &&
+          (next.selectedCategoryFilter == null || report.category == next.selectedCategoryFilter) &&
+          (query.isEmpty() || report.title.contains(query, true) || report.areaName.contains(query, true) ||
+            report.observation.contains(query, true))
       }
       val nearby = location?.let { fix ->
-        sorted.firstOrNull { it.isLocalReport && distanceKm(fix, it) <= 1.5 }
+        sorted.firstOrNull {
+          HazardReportsRepositoryImpl.distanceKm(fix.latitude, fix.longitude, it.latitude, it.longitude) <= 1.5
+        }
       }
       next.copy(
-        filteredDangerZones = filtered,
-        selectedZone = next.selectedZone?.takeIf { selected -> filtered.any { it.id == selected.id } },
-        nearestLocalReport = nearby
+        allReports = activeReports,
+        filteredReports = filtered,
+        selectedReport = next.selectedReport?.let { selected -> filtered.firstOrNull { it.id == selected.id } },
+        nearestActiveReport = nearby
       )
     }
   }
@@ -169,17 +189,9 @@ class DangerMapViewModel(application: Application) : AndroidViewModel(applicatio
   internal fun isFresh(location: GeoLocation): Boolean =
     (location.locationAgeMillis ?: Long.MAX_VALUE) < 120_000L
 
-  internal fun distanceLabel(location: GeoLocation, zone: DangerZone): String {
-    val distance = (distanceKm(location, zone) * 10.0).roundToInt() / 10.0
+  internal fun distanceLabel(location: GeoLocation, report: HazardReport): String {
+    val km = HazardReportsRepositoryImpl.distanceKm(location.latitude, location.longitude, report.latitude, report.longitude)
+    val distance = (km * 10.0).roundToInt() / 10.0
     return "$distance km away"
-  }
-
-  private fun distanceKm(location: GeoLocation, zone: DangerZone): Double {
-    val dLat = Math.toRadians(zone.latitude - location.latitude)
-    val dLon = Math.toRadians(zone.longitude - location.longitude)
-    val a = (sin(dLat / 2) * sin(dLat / 2) +
-      cos(Math.toRadians(location.latitude)) * cos(Math.toRadians(zone.latitude)) *
-      sin(dLon / 2) * sin(dLon / 2)).coerceIn(0.0, 1.0)
-    return 6371.0 * 2 * atan2(sqrt(a), sqrt(1 - a))
   }
 }

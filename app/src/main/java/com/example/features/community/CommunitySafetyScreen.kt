@@ -114,6 +114,7 @@ import com.example.domain.model.CommunityMember
 import com.example.domain.model.CommunityReply
 import com.example.domain.model.CommunitySosAlert
 import com.example.domain.model.CommunityTopicCategory
+import com.example.domain.model.HazardVerificationStatus
 import com.example.ui.theme.PinkAccentLilac
 import com.example.ui.theme.PinkBorderSubtle
 import com.example.ui.theme.PinkContainer
@@ -350,9 +351,9 @@ fun CommunitySafetyScreen(
 
       // Navigation Tabs
       val tabTitles = if (isBangla) {
-        listOf("ফোরাম ও আলোচনা", "জরুরি SOS (${activeSosCount})", "বোন ও পরামর্শক", "নিরাপদ জোন")
+        listOf("ফোরাম ও আলোচনা", "জরুরি SOS (${activeSosCount})", "বোন ও পরামর্শক", "এলাকার রিপোর্ট")
       } else {
-        listOf("Discussions", "Live SOS (${activeSosCount})", "Advisors & Sisters", "Safe Zones")
+        listOf("Discussions", "Live SOS (${activeSosCount})", "Advisors & Sisters", "Area Reports")
       }
 
       ScrollableTabRow(
@@ -419,13 +420,14 @@ fun CommunitySafetyScreen(
           )
         }
         3 -> {
-          // Tab 3: Safe Zones & Area Ratings
+          // Tab 3: Time-limited Area Observations
           SafeZonesView(
             reports = uiState.areaReports,
             selectedFilter = uiState.selectedSafeZoneFilter,
             isBangla = isBangla,
             onFilterChange = { viewModel.setSafeZoneFilter(it) },
-            onOpenReportDialog = { viewModel.showReportingDialog(true) }
+            onOpenReportDialog = { viewModel.showReportingDialog(true) },
+            onConfirmReport = { viewModel.confirmCommunityReport(it) }
           )
         }
       }
@@ -465,13 +467,13 @@ fun CommunitySafetyScreen(
       )
     }
 
-    // Safe Zone report dialog
+    // Time-limited area observation dialog
     if (uiState.isReportingDialogVisible) {
       CrowdsourceReportDialog(
         isBangla = isBangla,
         onDismiss = { viewModel.showReportingDialog(false) },
-        onSubmit = { name, nameBn, score, light, isCaution, note ->
-          viewModel.submitCommunityReport(name, nameBn, score, light, isCaution, note)
+        onSubmit = { name, nameBn, lightingStatus, isCaution, note ->
+          viewModel.submitCommunityReport(name, nameBn, lightingStatus, isCaution, note)
         }
       )
     }
@@ -1308,13 +1310,16 @@ fun SafeZonesView(
   selectedFilter: String,
   isBangla: Boolean,
   onFilterChange: (String) -> Unit,
-  onOpenReportDialog: () -> Unit
+  onOpenReportDialog: () -> Unit,
+  onConfirmReport: (String) -> Unit = {}
 ) {
-  val filteredReports = remember(reports, selectedFilter) {
+  val now = System.currentTimeMillis()
+  val filteredReports = remember(reports, selectedFilter, now) {
+    val active = reports.filter { it.isActive(now) }
     when (selectedFilter) {
-      "SAFE" -> reports.filter { it.safetyScore >= 80 }
-      "CAUTION" -> reports.filter { it.isCautionZone || it.safetyScore < 70 }
-      else -> reports
+      "CONFIRMED" -> active.filter { it.verificationStatus == HazardVerificationStatus.COMMUNITY_CONFIRMED }
+      "CAUTION" -> active.filter { it.isCautionZone }
+      else -> active
     }
   }
 
@@ -1332,13 +1337,13 @@ fun SafeZonesView(
       ) {
         Column(modifier = Modifier.padding(16.dp)) {
           Text(
-            text = if (isBangla) "ক্রাউডসোর্সড এরিয়া সেফটি ইনডেক্স" else "Crowdsourced Area Safety Index",
+            text = if (isBangla) "সময়সীমাবদ্ধ এলাকার পর্যবেক্ষণ" else "Time-Limited Area Observations",
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = PinkPrimaryDark)
           )
           Spacer(modifier = Modifier.height(4.dp))
           Text(
-            text = if (isBangla) "ঢাকার বিভিন্ন এলাকার স্ট্রিটলাইট, পুলিশ টহল ও ভিড়ের লাইভ তথ্য"
-            else "Live ratings on street lighting, police beat-boxes & commuter feedback.",
+            text = if (isBangla) "স্ট্রিটলাইট ও রাস্তার পরিস্থিতির সাময়িক রিপোর্ট (২৪ ঘণ্টা পর মুছে যায়)। কোনো অনুমানভিত্তিক স্কোর দেখানো হয় না।"
+            else "Factual lighting and street observations that expire after 24 hours. No predictive safety scores are shown.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
@@ -1352,7 +1357,7 @@ fun SafeZonesView(
             Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-              text = if (isBangla) "আপনার এলাকার রেটিং বা তথ্য যোগ করুন" else "Add Area Safety Feedback",
+              text = if (isBangla) "এলাকার পর্যবেক্ষণ যোগ করুন" else "Add Area Observation (24h)",
               fontWeight = FontWeight.Bold
             )
           }
@@ -1366,22 +1371,34 @@ fun SafeZonesView(
         FilterChip(
           selected = selectedFilter == "ALL",
           onClick = { onFilterChange("ALL") },
-          label = { Text(if (isBangla) "সকল এলাকা" else "All Areas") }
+          label = { Text(if (isBangla) "সকল সক্রিয়" else "All Active") }
         )
         FilterChip(
-          selected = selectedFilter == "SAFE",
-          onClick = { onFilterChange("SAFE") },
-          label = { Text(if (isBangla) "নিরাপদ জোন (৮০%+)" else "Safe Zones (80%+)") }
+          selected = selectedFilter == "CONFIRMED",
+          onClick = { onFilterChange("CONFIRMED") },
+          label = { Text(if (isBangla) "নিশ্চিত (২+)" else "Confirmed (2+)") }
         )
         FilterChip(
           selected = selectedFilter == "CAUTION",
           onClick = { onFilterChange("CAUTION") },
-          label = { Text(if (isBangla) "সতর্কতা জোন" else "Caution Zones") }
+          label = { Text(if (isBangla) "সতর্কতা" else "Caution") }
+        )
+      }
+    }
+
+    if (filteredReports.isEmpty()) {
+      item {
+        Text(
+          text = if (isBangla) "কোনো সক্রিয় এলাকার রিপোর্ট নেই। নতুন পর্যবেক্ষণ যোগ করুন।"
+          else "No active area observations right now. Tap above to add a time-limited report.",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
         )
       }
     }
 
     items(filteredReports, key = { it.id }) { report ->
+      val isConfirmed = report.verificationStatus == HazardVerificationStatus.COMMUNITY_CONFIRMED
       Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
@@ -1402,11 +1419,11 @@ fun SafeZonesView(
               modifier = Modifier.weight(1f)
             )
             Surface(
-              color = if (report.safetyScore >= 80) SafeGreenPrimary else SafetyRedPrimary,
+              color = if (isConfirmed) SafeGreenPrimary else if (report.isCautionZone) SafetyRedPrimary else PinkPrimary,
               shape = RoundedCornerShape(8.dp)
             ) {
               Text(
-                text = "${report.safetyScore}% Safe",
+                text = if (isBangla) report.verificationStatus.labelBn else report.verificationStatus.labelEn,
                 color = Color.White,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1417,19 +1434,20 @@ fun SafeZonesView(
           Spacer(modifier = Modifier.height(6.dp))
 
           Text(
-            text = "Lighting: ${report.lightingRating}/5.0 • Police Patrol: ${report.policePatrolRating}/5.0 • Crowd: ${if (isBangla) report.crowdDensityBn else report.crowdDensity}",
+            text = "${report.lightingStatus} • ${report.confirmationsCount} report(s) • Expires in ${report.remainingHours(now)}h",
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
 
-          val tip = if (isBangla) report.safetyTipsBn.firstOrNull() else report.safetyTips.firstOrNull()
-          if (!tip.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-              text = "Tip: $tip",
-              style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-              color = if (report.isCautionZone) SafetyRedDark else MaterialTheme.colorScheme.onSurface
-            )
+          Spacer(modifier = Modifier.height(4.dp))
+          Text(
+            text = report.observationSummary,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+            color = if (report.isCautionZone) SafetyRedDark else MaterialTheme.colorScheme.onSurface
+          )
+
+          TextButton(onClick = { onConfirmReport(report.id) }) {
+            Text(if (isBangla) "নিশ্চিত করুন (+১)" else "Confirm observation (+1)")
           }
         }
       }
@@ -1801,11 +1819,10 @@ fun CreatePostDialog(
 fun CrowdsourceReportDialog(
   isBangla: Boolean,
   onDismiss: () -> Unit,
-  onSubmit: (String, String, Int, Float, Boolean, String) -> Unit
+  onSubmit: (String, String, String, Boolean, String) -> Unit
 ) {
   var areaName by remember { mutableStateOf("") }
-  var safetyScore by remember { mutableStateOf(80) }
-  var lighting by remember { mutableStateOf(4.0f) }
+  var lightingStatus by remember { mutableStateOf("Well-lit street") }
   var isCaution by remember { mutableStateOf(false) }
   var note by remember { mutableStateOf("") }
 
@@ -1813,7 +1830,7 @@ fun CrowdsourceReportDialog(
     onDismissRequest = onDismiss,
     title = {
       Text(
-        text = if (isBangla) "এলাকার নিরাপত্তা রেটিং দিন" else "Crowdsource Area Safety Report",
+        text = if (isBangla) "এলাকার পর্যবেক্ষণ দিন" else "Add Time-Limited Area Observation",
         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
       )
     },
@@ -1836,15 +1853,18 @@ fun CrowdsourceReportDialog(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween
         ) {
-          Text(text = if (isBangla) "ঝুঁকিপূর্ণ এলাকা?" else "Caution Area?", style = MaterialTheme.typography.bodySmall)
-          Switch(checked = isCaution, onCheckedChange = { isCaution = it })
+          Text(text = if (isBangla) "সতর্কতা প্রয়োজন?" else "Flag caution?", style = MaterialTheme.typography.bodySmall)
+          Switch(checked = isCaution, onCheckedChange = {
+            isCaution = it
+            lightingStatus = if (it) "Dim / isolated area" else "Well-lit street"
+          })
         }
 
         OutlinedTextField(
           value = note,
           onValueChange = { note = it },
-          label = { Text(if (isBangla) "নিরাপত্তা টিপস বা মন্তব্য" else "Safety Tip / Note") },
-          placeholder = { Text("e.g. Street lights are fixed, safe till 10 PM") },
+          label = { Text(if (isBangla) "পর্যবেক্ষণ বা তথ্য" else "Factual Observation") },
+          placeholder = { Text("e.g. Streetlights out near footbridge") },
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(10.dp)
         )
@@ -1853,12 +1873,12 @@ fun CrowdsourceReportDialog(
     confirmButton = {
       Button(
         onClick = {
-          onSubmit(areaName, areaName, if (isCaution) 55 else 88, lighting, isCaution, note)
+          onSubmit(areaName, areaName, lightingStatus, isCaution, note)
         },
         enabled = areaName.isNotBlank(),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
       ) {
-        Text(if (isBangla) "জমা দিন" else "Submit")
+        Text(if (isBangla) "জমা দিন" else "Submit (24h)")
       }
     },
     dismissButton = {

@@ -144,7 +144,6 @@ fun OfflineMapsScreen(
         LiveSafetyMap(
           points = emptyList(),
           deviceLocation = null,
-          showRiskAreas = false,
           onPointClick = {},
           onMapLongPress = {},
           modifier = Modifier.fillMaxWidth().height(320.dp),

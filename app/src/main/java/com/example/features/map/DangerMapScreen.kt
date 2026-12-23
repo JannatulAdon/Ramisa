@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddLocation
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
@@ -47,6 +49,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,9 +63,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.location.EmergencyLocationManager
-import com.example.domain.model.DangerCategory
-import com.example.domain.model.DangerZone
-import com.example.domain.model.RiskLevel
+import com.example.domain.model.HazardCategory
+import com.example.domain.model.HazardReport
+import com.example.domain.model.HazardVerificationStatus
 import kotlinx.coroutines.launch
 import org.maplibre.android.geometry.LatLng
 
@@ -80,8 +83,8 @@ fun DangerMapScreen(
   val scope = rememberCoroutineScope()
   val permissionRequest = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestMultiplePermissions()
-  ) { granted ->
-    if (granted.values.any { it }) viewModel.refreshLocation() else viewModel.locationDenied()
+  ) { grants ->
+    if (grants.values.any { it }) viewModel.refreshLocation() else viewModel.locationDenied()
   }
 
   LaunchedEffect(Unit) {
@@ -95,7 +98,7 @@ fun DangerMapScreen(
     snackbarHost = { SnackbarHost(snackbar) },
     topBar = {
       TopAppBar(
-        title = { Text("Safety map") },
+        title = { Text("Hazard report map") },
         navigationIcon = {
           IconButton(onClick = onNavigateBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -108,12 +111,12 @@ fun DangerMapScreen(
               if (location != null && viewModel.isFresh(location)) {
                 viewModel.openReportDialog(LatLng(location.latitude, location.longitude))
               } else {
-                scope.launch { snackbar.showSnackbar("Press and hold the spot on the map to add a report.") }
+                scope.launch { snackbar.showSnackbar("Press and hold a spot on the map to log a time-limited report.") }
               }
             },
             modifier = Modifier.testTag("btn_report_unsafe_spot")
           ) {
-            Icon(Icons.Default.AddLocation, contentDescription = "Report an unsafe spot")
+            Icon(Icons.Default.AddLocation, contentDescription = "Report a hazard")
           }
           TextButton(onClick = onTriggerSos) {
             Text("SOS", color = MaterialTheme.colorScheme.error)
@@ -122,196 +125,223 @@ fun DangerMapScreen(
       )
     }
   ) { padding ->
-    LazyColumn(
-      modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-      item {
-        OutlinedTextField(
-          value = state.searchQuery,
-          onValueChange = viewModel::setSearchQuery,
-          label = { Text("Search risk pins") },
-          leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth()
-        )
-      }
-      item {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          item {
-            FilterChip(
-              selected = state.mapLayer == MapLayerType.HEATMAP,
-              onClick = { viewModel.setMapLayer(MapLayerType.HEATMAP) },
-              label = { Text("Heatmap") }
-            )
-          }
-          item {
-            FilterChip(
-              selected = state.mapLayer == MapLayerType.RISK_PINS,
-              onClick = { viewModel.setMapLayer(MapLayerType.RISK_PINS) },
-              label = { Text("Pins") }
-            )
-          }
-          item {
-            FilterChip(
-              selected = state.mapLayer == MapLayerType.SAFE_CORRIDORS,
-              onClick = { viewModel.setMapLayer(MapLayerType.SAFE_CORRIDORS) },
-              label = { Text("Bypass advice") }
-            )
-          }
-        }
-      }
-      item {
-        val mapPoints = remember(state.filteredDangerZones, state.selectedZone) {
-          state.filteredDangerZones.map { zone ->
-            MapPoint(zone.id, LatLng(zone.latitude, zone.longitude), zone.riskLevel.pinColor(), state.selectedZone?.id == zone.id)
-          }
-        }
-        Box(Modifier.fillMaxWidth().height(340.dp).clip(MaterialTheme.shapes.large)) {
-          LiveSafetyMap(
-            points = mapPoints,
-            deviceLocation = state.deviceLocation?.let { LatLng(it.latitude, it.longitude) },
-            showRiskAreas = state.mapLayer == MapLayerType.HEATMAP,
-            onPointClick = { id -> state.filteredDangerZones.firstOrNull { it.id == id }?.let { zone -> viewModel.selectZone(zone) } },
-            onMapLongPress = viewModel::openReportDialog,
-            modifier = Modifier.fillMaxSize().testTag("canvas_danger_heatmap"),
-            cameraAction = state.cameraAction
+    HazardMapContent(
+      state = state,
+      viewModel = viewModel,
+      onRequestLocation = {
+        if (EmergencyLocationManager.hasLocationPermission(context)) viewModel.refreshLocation()
+        else permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+      },
+      snackbar = snackbar,
+      modifier = Modifier.fillMaxSize().padding(padding)
+    )
+  }
+}
+
+@Composable
+internal fun HazardMapContent(
+  state: DangerMapUiState,
+  viewModel: DangerMapViewModel,
+  onRequestLocation: () -> Unit,
+  snackbar: SnackbarHostState,
+  modifier: Modifier = Modifier
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val now = System.currentTimeMillis()
+
+  LazyColumn(
+    modifier = modifier.padding(horizontal = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp)
+  ) {
+    item {
+      OutlinedTextField(
+        value = state.searchQuery,
+        onValueChange = viewModel::setSearchQuery,
+        label = { Text("Search active hazard reports") },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("input_search_hazards")
+      )
+    }
+    item {
+      val mapPoints = remember(state.filteredReports, state.selectedReport) {
+        state.filteredReports.map { report ->
+          MapPoint(
+            id = report.id,
+            coordinates = LatLng(report.latitude, report.longitude),
+            color = report.verificationStatus.pinColor(),
+            selected = state.selectedReport?.id == report.id
           )
-          Surface(
-            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
-            shape = MaterialTheme.shapes.medium,
-            shadowElevation = 2.dp
-          ) {
-            Column {
-              IconButton(onClick = { viewModel.zoom(1.0) }, modifier = Modifier.testTag("btn_map_zoom_in")) {
-                Icon(Icons.Default.ZoomIn, contentDescription = "Zoom in")
-              }
-              IconButton(onClick = { viewModel.zoom(-1.0) }, modifier = Modifier.testTag("btn_map_zoom_out")) {
-                Icon(Icons.Default.ZoomOut, contentDescription = "Zoom out")
-              }
-              IconButton(
-                onClick = {
-                  if (EmergencyLocationManager.hasLocationPermission(context)) viewModel.refreshLocation()
-                  else permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                },
-                enabled = !state.centeringLocation,
-                modifier = Modifier.testTag("btn_map_center_me")
-              ) {
-                Icon(Icons.Default.MyLocation, contentDescription = "My location")
-              }
+        }
+      }
+      Box(Modifier.fillMaxWidth().height(320.dp).clip(MaterialTheme.shapes.large)) {
+        LiveSafetyMap(
+          points = mapPoints,
+          deviceLocation = state.deviceLocation?.let { LatLng(it.latitude, it.longitude) },
+          onPointClick = { id -> state.filteredReports.firstOrNull { it.id == id }?.let { viewModel.selectReport(it) } },
+          onMapLongPress = viewModel::openReportDialog,
+          modifier = Modifier.fillMaxSize().testTag("canvas_hazard_map"),
+          cameraAction = state.cameraAction
+        )
+        Surface(
+          modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+          shape = MaterialTheme.shapes.medium,
+          shadowElevation = 2.dp
+        ) {
+          Column {
+            IconButton(onClick = { viewModel.zoom(1.0) }, modifier = Modifier.testTag("btn_map_zoom_in")) {
+              Icon(Icons.Default.ZoomIn, contentDescription = "Zoom in")
+            }
+            IconButton(onClick = { viewModel.zoom(-1.0) }, modifier = Modifier.testTag("btn_map_zoom_out")) {
+              Icon(Icons.Default.ZoomOut, contentDescription = "Zoom out")
+            }
+            IconButton(
+              onClick = onRequestLocation,
+              enabled = !state.centeringLocation,
+              modifier = Modifier.testTag("btn_map_center_me")
+            ) {
+              Icon(Icons.Default.MyLocation, contentDescription = "My location")
             }
           }
         }
       }
+    }
+    item {
+      Text(
+        "Streets come from OpenStreetMap. Markers are time-limited hazard reports (6h–72h) with explicit verification status — no unverified AI danger scores or route predictions. Long-press a spot to add a report.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+      )
+      state.locationMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+      state.nearestActiveReport?.let { report ->
+        val fix = state.deviceLocation
+        if (fix != null && viewModel.isFresh(fix)) {
+          Text(
+            "Active report nearby: ${report.title} (${viewModel.distanceLabel(fix, report)})",
+            modifier = Modifier.testTag("banner_proximity_alert"),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.titleSmall
+          )
+        }
+      }
+    }
+    state.selectedReport?.let { report ->
+      item("selected_report") {
+        HazardDetailsCard(
+          report = report,
+          nowMillis = now,
+          distance = state.deviceLocation?.takeIf(viewModel::isFresh)?.let { viewModel.distanceLabel(it, report) },
+          onConfirm = { viewModel.confirmReport(report.id) },
+          onResolve = { viewModel.resolveReport(report.id) },
+          onDirections = {
+            if (!openMapDirections(context, report.latitude, report.longitude, report.title)) {
+              scope.launch { snackbar.showSnackbar("No map or browser app is available.") }
+            }
+          },
+          onCall = {
+            if (!openDialer(context, report.nearestPoliceContact)) {
+              scope.launch { snackbar.showSnackbar("No dialer app is available.") }
+            }
+          }
+        )
+      }
+    }
+    item {
+      Text("Active hazard reports (${state.filteredReports.size})", style = MaterialTheme.typography.titleMedium)
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+          FilterChip(
+            selected = state.selectedVerificationFilter == null && state.selectedCategoryFilter == null,
+            onClick = {
+              viewModel.setVerificationFilter(null)
+              viewModel.setCategoryFilter(null)
+            },
+            label = { Text("All active") }
+          )
+        }
+        items(HazardVerificationStatus.entries) { status ->
+          FilterChip(
+            selected = state.selectedVerificationFilter == status,
+            onClick = { viewModel.setVerificationFilter(status) },
+            label = { Text(status.labelEn) }
+          )
+        }
+        items(HazardCategory.entries) { category ->
+          FilterChip(
+            selected = state.selectedCategoryFilter == category,
+            onClick = { viewModel.setCategoryFilter(category) },
+            label = { Text(category.labelEn) }
+          )
+        }
+      }
+    }
+    if (state.filteredReports.isEmpty()) {
       item {
         Text(
-          "The map uses real streets. Risk pins are examples or your saved reports. Press and hold a spot to add a report.",
-          style = MaterialTheme.typography.bodySmall,
+          "No active hazard reports match these filters. Long-press the map or tap + to log a time-limited street observation.",
+          style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        state.locationMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        state.nearestLocalReport?.let { zone ->
-          val fix = state.deviceLocation
-          if (fix != null && viewModel.isFresh(fix)) {
-            Text(
-              "Near your saved report at " + zone.name + " (" + viewModel.distanceLabel(fix, zone) + ")",
-              modifier = Modifier.testTag("banner_proximity_alert"),
-              color = MaterialTheme.colorScheme.error,
-              style = MaterialTheme.typography.titleSmall
-            )
+      }
+    }
+    items(state.filteredReports, key = { it.id }) { report ->
+      OutlinedCard(
+        onClick = { viewModel.selectReport(report, recenter = true) },
+        modifier = Modifier.fillMaxWidth().testTag("item_hazard_report_${report.id}")
+      ) {
+        ListItem(
+          headlineContent = { Text(report.title) },
+          supportingContent = {
+            Text("${report.verificationStatus.labelEn} · ${report.category.labelEn} · Expires in ${report.remainingHours(now)}h")
           }
-        }
-      }
-      if (state.mapLayer == MapLayerType.SAFE_CORRIDORS) {
-        item {
-          Text(
-            "Select an example pin to view its bypass suggestion. Verify current conditions before using it.",
-            style = MaterialTheme.typography.bodySmall
-          )
-        }
-      }
-      state.selectedZone?.let { zone ->
-        item("selected_zone") {
-          ZoneDetails(
-            zone,
-            state.deviceLocation?.takeIf(viewModel::isFresh)?.let { viewModel.distanceLabel(it, zone) },
-            onDirections = {
-              if (!openMapDirections(context, zone.latitude, zone.longitude, zone.name)) {
-                scope.launch { snackbar.showSnackbar("No map or browser app is available.") }
-              }
-            },
-            onCall = {
-              if (!openDialer(context, zone.policeContact)) {
-                scope.launch { snackbar.showSnackbar("No dialer app is available.") }
-              }
-            }
-          )
-        }
-      }
-      item {
-        Text("Risk pins (" + state.filteredDangerZones.size + ")", style = MaterialTheme.typography.titleMedium)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          item {
-            FilterChip(
-              selected = state.selectedRiskFilter == null && state.selectedCategoryFilter == null,
-              onClick = {
-                viewModel.setRiskFilter(null)
-                viewModel.setCategoryFilter(null)
-              },
-              label = { Text("All") }
-            )
-          }
-          items(RiskLevel.entries) { risk ->
-            FilterChip(
-              selected = state.selectedRiskFilter == risk,
-              onClick = { viewModel.setRiskFilter(risk) },
-              label = { Text(risk.label()) }
-            )
-          }
-          items(DangerCategory.entries) { category ->
-            FilterChip(
-              selected = state.selectedCategoryFilter == category,
-              onClick = { viewModel.setCategoryFilter(category) },
-              label = { Text(category.label()) }
-            )
-          }
-        }
-      }
-      if (state.filteredDangerZones.isEmpty()) {
-        item { Text("No pins match those filters.", style = MaterialTheme.typography.bodyMedium) }
-      }
-      items(state.filteredDangerZones, key = { it.id }) { zone ->
-        OutlinedCard(
-          onClick = { viewModel.selectZone(zone, recenter = true) },
-          modifier = Modifier.fillMaxWidth().testTag("item_danger_zone_" + zone.id)
-        ) {
-          ListItem(
-            headlineContent = { Text(zone.name) },
-            supportingContent = {
-              Text(if (zone.isLocalReport) "Saved on this device" else "Example pin · " + zone.areaName)
-            }
-          )
-        }
+        )
       }
     }
   }
 
   state.reportPoint?.let { coordinates ->
-    var name by rememberSaveable(coordinates) { mutableStateOf("") }
+    var title by rememberSaveable(coordinates) { mutableStateOf("") }
     var area by rememberSaveable(coordinates) { mutableStateOf("") }
-    var reason by rememberSaveable(coordinates) { mutableStateOf("") }
+    var observation by rememberSaveable(coordinates) { mutableStateOf("") }
+    var category by rememberSaveable(coordinates) { mutableStateOf(HazardCategory.POOR_LIGHTING) }
+    var ttlHours by rememberSaveable(coordinates) { mutableIntStateOf(24) }
+
     AlertDialog(
       onDismissRequest = viewModel::closeReportDialog,
-      title = { Text(if (state.reportSubmissionSuccess) "Report saved" else "Report an unsafe spot") },
+      title = { Text(if (state.reportSubmissionSuccess) "Report saved" else "Report time-limited hazard") },
       text = {
         if (state.reportSubmissionSuccess) {
-          Text("Your report appears on the map on this device.")
+          Text("Your observation is stored on this device and expires automatically after $ttlHours hours.")
         } else {
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("The report is stored on this device.", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(name, { name = it }, label = { Text("Spot name") }, singleLine = true)
-            OutlinedTextField(area, { area = it }, label = { Text("Area or thana") }, singleLine = true)
-            OutlinedTextField(reason, { reason = it }, label = { Text("What happened?") })
+            Text(
+              "Reports start as single-source unverified observations and expire automatically.",
+              style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(title, { title = it }, label = { Text("Spot name") }, singleLine = true)
+            OutlinedTextField(area, { area = it }, label = { Text("Area or landmark") }, singleLine = true)
+            OutlinedTextField(observation, { observation = it }, label = { Text("Factual observation") })
+            Text("Category", style = MaterialTheme.typography.labelMedium)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              items(HazardCategory.entries) { item ->
+                FilterChip(
+                  selected = category == item,
+                  onClick = { category = item },
+                  label = { Text(item.labelEn) }
+                )
+              }
+            }
+            Text("Expires after", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              listOf(6, 24, 72).forEach { hours ->
+                FilterChip(
+                  selected = ttlHours == hours,
+                  onClick = { ttlHours = hours },
+                  label = { Text("${hours}h") }
+                )
+              }
+            }
             state.reportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
           }
         }
@@ -321,8 +351,8 @@ fun DangerMapScreen(
           Button(onClick = viewModel::closeReportDialog) { Text("Done") }
         } else {
           Button(
-            onClick = { viewModel.submitUnsafeSpot(name, area, reason) },
-            enabled = !state.savingReport && name.isNotBlank() && reason.isNotBlank()
+            onClick = { viewModel.submitHazardReport(title, area, observation, category, ttlHours) },
+            enabled = !state.savingReport && title.isNotBlank() && observation.isNotBlank()
           ) { Text(if (state.savingReport) "Saving…" else "Save report") }
         }
       },
@@ -336,56 +366,58 @@ fun DangerMapScreen(
 }
 
 @Composable
-private fun ZoneDetails(zone: DangerZone, distance: String?, onDirections: () -> Unit, onCall: () -> Unit) {
-  OutlinedCard(modifier = Modifier.fillMaxWidth().testTag("card_selected_danger_zone")) {
+private fun HazardDetailsCard(
+  report: HazardReport,
+  nowMillis: Long,
+  distance: String?,
+  onConfirm: () -> Unit,
+  onResolve: () -> Unit,
+  onDirections: () -> Unit,
+  onCall: () -> Unit
+) {
+  OutlinedCard(modifier = Modifier.fillMaxWidth().testTag("card_selected_hazard_report")) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(if (zone.isLocalReport) "Your report" else "Example incident · " + zone.riskLevel.label(),
-        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-      Text(zone.name, style = MaterialTheme.typography.titleMedium)
-      if (zone.areaName.isNotBlank()) Text(zone.areaName)
+      Text(
+        "${report.verificationStatus.labelEn} · ${report.category.labelEn}",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary
+      )
+      Text(report.title, style = MaterialTheme.typography.titleMedium)
+      if (report.areaName.isNotBlank()) Text(report.areaName)
       distance?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-      Text(zone.reportedIncidentsSummary, style = MaterialTheme.typography.bodyMedium)
-      if (!zone.isLocalReport) {
-        Text("Example counts · " + zone.incidentStats, style = MaterialTheme.typography.bodySmall)
-        Text("Example time · " + zone.peakVulnerableHours, style = MaterialTheme.typography.bodySmall)
-      }
-      if (zone.safeAlternativeRoute.isNotBlank()) {
-        Text("Bypass suggestion", style = MaterialTheme.typography.titleSmall)
-        Text(zone.safeAlternativeRoute, style = MaterialTheme.typography.bodySmall)
-      }
+      Text(report.observation, style = MaterialTheme.typography.bodyMedium)
+      Text(
+        "Confirmations: ${report.confirmationsCount} · Auto-expires in ${report.remainingHours(nowMillis)}h",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+      )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onDirections, modifier = Modifier.testTag("btn_directions_danger_zone")) {
+        TextButton(onClick = onConfirm, modifier = Modifier.testTag("btn_confirm_hazard_report")) {
+          Icon(Icons.Default.CheckCircle, contentDescription = null)
+          Text("Confirm (+1)", modifier = Modifier.padding(start = 4.dp))
+        }
+        TextButton(onClick = onResolve, modifier = Modifier.testTag("btn_resolve_hazard_report")) {
+          Icon(Icons.Default.DeleteOutline, contentDescription = null)
+          Text("Clear", modifier = Modifier.padding(start = 4.dp))
+        }
+        TextButton(onClick = onDirections, modifier = Modifier.testTag("btn_directions_hazard")) {
           Icon(Icons.Default.Directions, contentDescription = null)
           Text("Directions", modifier = Modifier.padding(start = 4.dp))
         }
-        if (zone.policeContact.isNotBlank()) {
-          TextButton(onClick = onCall, modifier = Modifier.testTag("btn_call_police_danger_zone")) {
-            Icon(Icons.Default.Call, contentDescription = null)
-            Text("Station contact", modifier = Modifier.padding(start = 4.dp))
-          }
+      }
+      if (report.nearestPoliceContact.isNotBlank()) {
+        TextButton(onClick = onCall, modifier = Modifier.testTag("btn_call_police_hazard")) {
+          Icon(Icons.Default.Call, contentDescription = null)
+          Text("Station contact", modifier = Modifier.padding(start = 4.dp))
         }
       }
     }
   }
 }
 
-private fun RiskLevel.pinColor(): String = when (this) {
-  RiskLevel.CRITICAL_DANGER -> "#B91C1C"
-  RiskLevel.HIGH_RISK -> "#D05B0C"
-  RiskLevel.MODERATE_CAUTION -> "#9C6900"
-}
-
-private fun RiskLevel.label(): String = when (this) {
-  RiskLevel.CRITICAL_DANGER -> "Critical"
-  RiskLevel.HIGH_RISK -> "High risk"
-  RiskLevel.MODERATE_CAUTION -> "Caution"
-}
-
-private fun DangerCategory.label(): String = when (this) {
-  DangerCategory.SEXUAL_HARASSMENT_HOTSPOT -> "Harassment"
-  DangerCategory.ISOLATED_DARK_CORRIDOR -> "Dark corridors"
-  DangerCategory.HIGH_CRIME_TRANSIT_HUB -> "Transit hubs"
-  DangerCategory.UNMONITORED_PARK_ALLEY -> "Parks and alleys"
+private fun HazardVerificationStatus.pinColor(): String = when (this) {
+  HazardVerificationStatus.COMMUNITY_CONFIRMED -> "#B91C1C"
+  HazardVerificationStatus.UNVERIFIED_REPORT -> "#D97706"
 }
 
 internal fun openMapDirections(context: Context, latitude: Double, longitude: Double, name: String): Boolean {
